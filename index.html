@@ -149,6 +149,14 @@ button{cursor:pointer}
 .pill.bad{background:#FFE0DE}.pill.bad .dot{background:var(--bad)}
 .pill.you{background:#FFE0EF}.pill.you .dot{background:var(--pink)}
 @keyframes pulse{50%{opacity:.25}}
+.hero-top{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.nchip{display:inline-flex;align-items:center;gap:8px;font:800 13px/1 var(--font);letter-spacing:.04em;padding:9px 14px;border:3px solid var(--ink);border-radius:999px;background:var(--paper);color:var(--ink);text-decoration:none;box-shadow:var(--shadow-sm);cursor:pointer}
+.nchip:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.nchip:disabled{opacity:.6;cursor:wait;transform:none}
+.nchip .ndot{width:10px;height:10px;border-radius:50%;background:var(--good);border:2px solid var(--ink);flex:none}
+.nchip.busy .ndot{background:var(--blue);animation:pulse 1s ease-in-out infinite}
+.nchip.err{background:#FFE0DE}
+.nchip.err .ndot{background:var(--bad)}
 .mins{font:800 15px/1 var(--mono);color:#fff;background:var(--good);padding:6px 10px;border-radius:999px;border:2px solid var(--ink);margin-left:auto}
 
 .detail{padding:16px 18px 18px;display:flex;flex-direction:column;gap:14px;border-top:3px solid var(--ink);background:#FFFDF6}
@@ -305,7 +313,11 @@ textarea.edit-field{min-height:220px;resize:vertical}
 
 <div class="wrap">
   <header class="hero">
-    <span class="date" id="date">Today</span>
+    <div class="hero-top">
+      <span class="date" id="date">Today</span>
+      <a class="nchip" id="notionLink" target="_blank" rel="noopener" hidden></a>
+      <button class="nchip" id="notionBtn" type="button" hidden></button>
+    </div>
     <h1><span id="hello">Hello</span><span id="nameWrap" hidden>, <mark id="name"></mark></span>.</h1>
     <p class="sub" aria-live="polite"><span id="weekDone">0 done</span> this week, about <b id="weekMin">0 min</b> back in your pocket <span class="est" title="The helpers' own estimate. You can change it on any task.">EST.</span></p>
   </header>
@@ -446,14 +458,52 @@ textarea.edit-field{min-height:220px;resize:vertical}
     return { done, all };
   }
 
+  // Notion copy: how a task becomes a row in the Get It Done database (see notionPush in the page script).
+  const N_STATUS = { inbox: "New", queued: "Sorted", doing: "Doer working", checking: "Checking", done: "Done by agent",
+    your_turn: "Your turn", needs_ok: "Needs your OK", approved: "Approved", flagged: "Needs a look", complete: "Complete" };
+  const N_PILE = { agent: "Agent does it", together: "We do it together", me: "Only I can do it" };
+  const N_DAY = /^\d{4}-\d{2}-\d{2}$/, N_TIME = /^\d{2}:\d{2}$/;
+  const n2 = n => String(n).padStart(2, "0");
+  function nOffset(iso) { const m = -new Date(iso).getTimezoneOffset(), a = Math.abs(m); return (m >= 0 ? "+" : "-") + n2(Math.floor(a / 60)) + ":" + n2(a % 60); }
+  function nDay(ms) { const d = new Date(ms); return d.getFullYear() + "-" + n2(d.getMonth() + 1) + "-" + n2(d.getDate()); }
+  function notionProps(t) {
+    const p = {
+      "Task": String(t.title || t.text || "Untitled").slice(0, 200),
+      "Done": t.status === "complete" ? "__YES__" : "__NO__",
+      "Status": N_STATUS[t.status] || "New",
+      "Pile": N_PILE[t.pile] || null,
+      "Life area": t.area ? t.area[0].toUpperCase() + t.area.slice(1) : null,
+      "Minutes saved": Number(t.minutes) || 0,
+      "You wrote": String(t.text || "").slice(0, 1900),
+      "Your part": String(t.yourPart || "").slice(0, 1900),
+      "Calendar reminder": t.reminderUrl || null,
+      "Gmail draft": t.gmailUrl || null,
+      "Task no": Number(t.num) || 0,
+      "App ID": t.id
+    };
+    if (t.due && N_DAY.test(t.due)) {
+      const timed = N_TIME.test(t.time || ""), iso = t.due + "T" + (timed ? t.time : "00:00") + ":00";
+      p["date:Due:start"] = timed ? iso + nOffset(iso) : t.due;
+      p["date:Due:is_datetime"] = timed ? 1 : 0;
+    } else p["date:Due:start"] = null;
+    if (t.status === "complete" && t.completedAt) { p["date:Completed on:start"] = nDay(t.completedAt); p["date:Completed on:is_datetime"] = 0; }
+    else p["date:Completed on:start"] = null;
+    return p;
+  }
+  // The page body in Notion is the agent's work for the task.
+  function notionBody(t) { return String(t.result || "").replace(/</g, "‹").replace(/>/g, "›").trim(); }
+  function nHash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + "." + s.length; }
+  const N_SCHEMA = `CREATE TABLE ("Task" TITLE, "Done" CHECKBOX, "Status" SELECT('New':gray, 'Sorted':gray, 'Doer working':blue, 'Checking':blue, 'Done by agent':green, 'Your turn':pink, 'Needs your OK':orange, 'Approved':yellow, 'Needs a look':red, 'Complete':green, 'Deleted in app':gray), "Pile" SELECT('Agent does it':yellow, 'We do it together':green, 'Only I can do it':pink), "Life area" SELECT('Work':blue, 'Home':brown, 'Family':purple, 'Money':green, 'Health':red), "Due" DATE, "Completed on" DATE, "Minutes saved" NUMBER, "You wrote" RICH_TEXT, "Your part" RICH_TEXT, "Calendar reminder" URL, "Gmail draft" URL, "Task no" NUMBER, "App ID" RICH_TEXT COMMENT 'Used by Get It Done to keep this row in sync. Please leave it as it is.')`;
+
   root.GidLogic = { two, ymd, DATE_RE, TIME_RE, dueDays, dueText, splitLines, applySorterDates, withDefaultDue,
-    NEXT_RANK, nextKey, pickNext, doneTime, periodStart, dayOf, historySets };
+    NEXT_RANK, nextKey, pickNext, doneTime, periodStart, dayOf, historySets,
+    N_SCHEMA, notionProps, notionBody, nHash };
 })(typeof window !== "undefined" ? window : globalThis);
 </script>
 <script>
 (() => {
   const { two, ymd, DATE_RE, TIME_RE, dueDays, dueText, splitLines, applySorterDates, withDefaultDue,
-    doneTime, periodStart, dayOf, historySets } = window.GidLogic;
+    doneTime, periodStart, dayOf, historySets, N_SCHEMA, notionProps, notionBody, nHash } = window.GidLogic;
   const AREAS = ["work", "home", "family", "money", "health"];
   const PILES = {
     agent:    { name: "Agent does it",   hint: "Finished for you, start to end" },
@@ -521,12 +571,119 @@ textarea.edit-field{min-height:220px;resize:vertical}
   }
   function notice(msg) { const n = $("notice"); n.textContent = msg || ""; n.hidden = !msg; }
 
+  /* ---------- Notion copy: keeping the database up to date ---------- */
+  // Every add, edit, tick or move is copied to the person's Notion database, one task at a time.
+  // The database's ids live in the "_notion" document beside the tasks. Changes in Notion don't come back.
+  let notionCfg = null, notionPrimed = false, nRunning = false, nState = "ok", nErr = "", nTimer = 0, nConnecting = false;
+  const nQueue = new Set();
+  const N_STOP = new Set(["needs_reauth", "server_not_connected", "server_not_found", "not_granted", "consent_required", "approval_required", "rate_limited", "blocked_by_policy"]);
+  function notionQueue(id, wait) {
+    if (!notionCfg || !mcp || !id || id[0] === "_") return;
+    nQueue.add(id); clearTimeout(nTimer); nTimer = setTimeout(notionRun, wait ?? 1500);
+  }
+  function nParse(r) {
+    const p = r && r.payload !== undefined ? r.payload : r;
+    if (typeof p === "string") { try { return { obj: JSON.parse(p), str: p }; } catch (e) { return { obj: null, str: p }; } }
+    return { obj: p, str: JSON.stringify(p || r || "") };
+  }
+  function nPageRef(r) {
+    const { obj, str } = nParse(r);
+    const pg = obj && Array.isArray(obj.pages) && obj.pages[0];
+    if (pg && pg.id) return { pid: String(pg.id), url: String(pg.url || "").split("?")[0] };
+    const m = str.match(/\\?"id\\?"\s*:\s*\\?"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/);
+    const u = str.match(/https:\/\/(?:app\.notion\.com|www\.notion\.so)\/[^\s"'\\?)]+/);
+    return { pid: m ? m[1] : "", url: u ? u[0] : "" };
+  }
+  function nSafe(u) { return safeLink(u, /(^|\.)notion\.(so|com)$/); }
+  async function notionPush(t) {
+    const props = notionProps(t), sig = JSON.stringify(props), body = notionBody(t), bsig = nHash(body);
+    if (t.notionId && t.notionSig === sig && t.notionBody === bsig) return;
+    let pid = t.notionId || "", url = t.notionUrl || "";
+    if (!pid) {
+      const page = { properties: Object.fromEntries(Object.entries(props).filter(([, v]) => v != null)) };
+      if (body) page.content = body;
+      const ref = nPageRef(await mcp.callTool("Notion", "notion-create-pages", { parent: { data_source_id: notionCfg.ds }, pages: [page], allow_async: false }));
+      if (!ref.pid) throw { code: "no_page_id" };
+      pid = ref.pid; url = ref.url;
+    } else {
+      if (t.notionSig !== sig) await mcp.callTool("Notion", "notion-update-page", { page_id: pid, command: "update_properties", properties: props });
+      if (t.notionBody !== bsig && (body || t.notionBody)) await mcp.callTool("Notion", "notion-update-page", { page_id: pid, command: "replace_content", new_str: body || "No draft yet." });
+    }
+    const cur = tasks.get(t.id);
+    if (!cur) return;
+    Object.assign(cur, { notionId: pid, notionUrl: nSafe(url) || nSafe(cur.notionUrl) || "", notionSig: sig, notionBody: bsig });
+    save(cur, true);
+  }
+  async function notionRun() {
+    if (nRunning || !notionCfg || !mcp) return;
+    nRunning = true; renderNotion();
+    const later = [];
+    try {
+      while (nQueue.size) {
+        const id = nQueue.values().next().value; nQueue.delete(id);
+        const t = tasks.get(id);
+        if (!t) continue;
+        if (busy.has(id)) { later.push(id); continue; }
+        try { await notionPush(t); }
+        catch (e) {
+          if (N_STOP.has(e && e.code)) { nQueue.add(id); throw e; }
+          later.push(id); nErr = "Some tasks couldn't be copied to Notion. They'll be tried again.";
+        }
+      }
+      nState = later.length && nErr ? "error" : "ok"; if (nState === "ok") nErr = "";
+    } catch (e) {
+      nState = "error"; nErr = mcpMessage(e, "Notion").replace("couldn't save it. Check the details and try again.", "couldn't take the changes.");
+    } finally {
+      nRunning = false;
+      for (const id of later) nQueue.add(id);
+      if (later.length && nState === "ok") nTimer = setTimeout(notionRun, 4000);
+      renderNotion();
+    }
+  }
+  function notionRetry() { nState = "ok"; nErr = ""; for (const id of tasks.keys()) nQueue.add(id); notionRun(); }
+  async function notionConnect() {
+    if (!mcp || !col || nConnecting) return;
+    nConnecting = true; renderNotion();
+    try {
+      const { str } = nParse(await mcp.callTool("Notion", "notion-create-database", { title: "Get It Done",
+        description: "Tasks from the Get It Done app, copied here automatically. Edit tasks in the app: changes made here are not sent back.", schema: N_SCHEMA }));
+      const ds = (str.match(/collection:\/\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/) || [])[1];
+      const url = (str.match(/https:\/\/(?:app\.notion\.com|www\.notion\.so)\/[^\s"'\\?)<]+/) || [])[0] || "";
+      if (!ds) throw { code: "no_database" };
+      notionCfg = { ds, url: nSafe(url), created: Date.now() };
+      await col.doc("_notion").set(notionCfg);
+      toast("Notion database created. Copying your tasks now.");
+      notionRetry();
+    } catch (e) {
+      toast(e && e.code === "no_database" ? "Notion didn't say where the new database is. Try again." : mcpMessage(e, "Notion"));
+    } finally { nConnecting = false; renderNotion(); }
+  }
+  function renderNotion() {
+    const link = $("notionLink"), btn = $("notionBtn");
+    if (!mcp || !col) { link.hidden = btn.hidden = true; return; }
+    if (!notionCfg) {
+      link.hidden = true; btn.hidden = false; btn.className = "nchip"; btn.disabled = nConnecting;
+      btn.textContent = nConnecting ? "Setting up Notion…" : "Copy tasks to Notion";
+      btn.onclick = notionConnect; return;
+    }
+    if (nState === "error" && !nRunning) {
+      link.hidden = true; btn.hidden = false; btn.className = "nchip err"; btn.disabled = false;
+      btn.replaceChildren(h("i", { class: "ndot" }), "Notion not synced · Retry"); btn.title = nErr; btn.onclick = notionRetry; return;
+    }
+    btn.hidden = true; link.hidden = false;
+    link.className = "nchip" + (nRunning || nQueue.size ? " busy" : "");
+    link.replaceChildren(h("i", { class: "ndot" }), nRunning || nQueue.size ? "Notion · syncing…" : "Notion · synced");
+    link.title = "Open your Get It Done database in Notion";
+    const u = nSafe(notionCfg.url); if (u) link.href = u; else link.removeAttribute("href");
+  }
+
   /* ---------- Saving ---------- */
-  function save(t) {
+  function save(t, fromNotion) {
     if (demo) { readOnly(); render(true); return; }
     tasks.set(t.id, t);
     render();
     if (!col) return;
+    if (!fromNotion) notionQueue(t.id);
     const body = JSON.parse(JSON.stringify(t));
     const prev = writes.get(t.id) || Promise.resolve();
     const p = prev.then(() => col.doc(t.id).set(body)).catch(e => {
@@ -539,6 +696,9 @@ textarea.edit-field{min-height:220px;resize:vertical}
     if (demo) { readOnly(); return; }
     tasks.delete(t.id); render();
     if (!col) return;
+    nQueue.delete(t.id);
+    if (notionCfg && mcp && t.notionId) mcp.callTool("Notion", "notion-update-page", { page_id: t.notionId, command: "update_properties",
+      properties: { "Status": "Deleted in app", "Done": "__NO__" } }).catch(() => {});
     const prev = writes.get(t.id) || Promise.resolve();
     writes.set(t.id, prev.then(() => col.doc(t.id).delete()).catch(() => toast("Couldn't delete that task.")));
   }
@@ -1058,7 +1218,7 @@ If pass is false, note says in one or two sentences what to fix.`;
     const ae = document.activeElement;
     if (!force && ae && ae.classList && ae.classList.contains("hold")) { pendingRender = true; renderTop(); renderNext(); return; }
     pendingRender = false;
-    renderTop(); renderNext(); renderFilters(); renderInbox(); renderPiles(); renderOk(); renderHelpers(); renderHistory();
+    renderTop(); renderNext(); renderFilters(); renderInbox(); renderPiles(); renderOk(); renderHelpers(); renderHistory(); renderNotion();
   }
 
   /* ---------- History: day, week, month, year ---------- */
@@ -1575,11 +1735,17 @@ If pass is false, note says in one or two sentences what to fix.`;
       col.onSnapshot(snap => {
         if (!snap.metadata.fromCache) { clearTimeout(slow); notice(notes.join(" ")); }
         for (const ch of snap.docChanges()) {
+          if (ch.doc.id[0] === "_") {
+            if (ch.doc.id === "_notion") { const c = ch.type === "removed" ? null : ch.doc.data(); notionCfg = c && c.ds ? c : null; }
+            continue;
+          }
           if (busy.has(ch.doc.id)) continue;
           if (ch.type === "removed") tasks.delete(ch.doc.id);
           else tasks.set(ch.doc.id, withDefaultDue({ ...ch.doc.data() }));
         }
         render();
+        // Once the saved tasks are in, copy anything new or changed to Notion.
+        if (notionCfg && !notionPrimed && !snap.metadata.fromCache) { notionPrimed = true; for (const id of tasks.keys()) notionQueue(id, 2500); }
       }, () => { clearTimeout(slow); notice("Your saved tasks can't be loaded right now. New tasks won't be kept."); col = null; });
     } else {
       notes.push("Tasks aren't being saved in this view.");

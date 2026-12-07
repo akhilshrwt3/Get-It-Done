@@ -150,3 +150,42 @@ test("doneTime falls back from completedAt to finishedAt to created", () => {
   assert.equal(L.doneTime({ created: 1 }), 1);
   assert.equal(L.doneTime({}), 0);
 });
+
+test("notionProps maps a task onto the Notion database's columns", () => {
+  const t = { id: "t1", num: 7, title: "Call the bank", text: "call the bank at 5pm", pile: "me", area: "money",
+    status: "your_turn", due: "2026-11-24", time: "17:00", minutes: 10, yourPart: "Make the call.",
+    reminderUrl: "https://calendar.google.com/calendar/event?eid=x" };
+  const p = L.notionProps(t);
+  assert.equal(p["Task"], "Call the bank");
+  assert.equal(p["Status"], "Your turn");
+  assert.equal(p["Pile"], "Only I can do it");
+  assert.equal(p["Life area"], "Money");
+  assert.equal(p["Done"], "__NO__");
+  assert.equal(p["Task no"], 7);
+  assert.equal(p["App ID"], "t1");
+  assert.equal(p["Calendar reminder"], t.reminderUrl);
+  assert.equal(p["Gmail draft"], null);
+  assert.equal(p["date:Due:is_datetime"], 1);
+  assert.match(p["date:Due:start"], /^2026-11-24T17:00:00[+-]\d{2}:\d{2}$/);
+  assert.equal(p["date:Completed on:start"], null);
+});
+
+test("notionProps marks finished tasks done, with the day they were finished", () => {
+  const p = L.notionProps({ id: "t2", title: "Pay bill", status: "complete", completedAt: at(2026, 11, 23, 18, 30).getTime(), due: "2026-11-23" });
+  assert.equal(p["Done"], "__YES__");
+  assert.equal(p["Status"], "Complete");
+  assert.equal(p["date:Completed on:start"], "2026-11-23");
+  assert.equal(p["date:Due:start"], "2026-11-23");
+  assert.equal(p["date:Due:is_datetime"], 0);
+  assert.equal(p["Pile"], null, "an unsorted task has no pile yet");
+});
+
+test("notionBody keeps the agent's work and defuses angle brackets", () => {
+  assert.equal(L.notionBody({ result: "  Hi <name>,\n- step one  " }), "Hi ‹name›,\n- step one");
+  assert.equal(L.notionBody({}), "");
+});
+
+test("nHash changes when the text changes", () => {
+  assert.equal(L.nHash("abc"), L.nHash("abc"));
+  assert.notEqual(L.nHash("abc"), L.nHash("abd"));
+});
