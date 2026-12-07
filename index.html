@@ -51,11 +51,24 @@ body{background-color:var(--sky);color:var(--ink);font:17px/1.5 var(--font);-web
 .add:hover,.adder .go:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--ink)}
 .add:active,.adder .go:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
 .adder .go.running{background:var(--ink);color:#fff}
+.mic{display:inline-flex;align-items:center;gap:8px;border:3px solid var(--ink);background:var(--paper);border-radius:999px;padding:13px 18px;font:800 16px/1 var(--display);box-shadow:4px 4px 0 var(--ink);transition:transform .1s ease, box-shadow .1s ease}
+.mic svg{width:20px;height:20px;flex:none}
+.mic:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--ink)}
+.mic:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+.mic.live{background:var(--bad);color:#fff}
+.mic.live svg{animation:pulse 1.1s ease-in-out infinite}
+.mic.wait{opacity:.7;cursor:wait}
+.partial{margin:-6px 0 0;font-size:18px;font-style:italic;color:var(--muted);overflow-wrap:anywhere}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:620px){
   .adder{padding:20px 18px}
   .adder-btns{width:100%}
   .add,.adder .go{flex:1;text-align:center}
+  .mic{flex:none;padding:13px 14px}
+  .adder-btns{gap:8px}
+  .add{padding:15px 12px;min-width:0}
+  .adder .go{flex:1.7;padding:15px 12px;font-size:18px;white-space:nowrap;min-width:0}
+  .mic .mic-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 }
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -325,10 +338,12 @@ textarea.edit-field{min-height:220px;resize:vertical}
   <form class="adder" id="composer">
     <label class="sr" for="chatInput">Add tasks</label>
     <textarea id="chatInput" rows="2" placeholder="Add anything: a bill, a birthday, a call to make. Paste a whole list and each line becomes a task."></textarea>
+    <p class="partial" id="partial" aria-live="polite" hidden></p>
     <div class="list" id="inbox" hidden></div>
     <div class="adder-foot">
       <p class="status" id="status" aria-live="polite"><span class="dot"></span><span id="statusText">Nothing on the list yet.</span></p>
       <div class="adder-btns">
+        <button class="mic" id="mic" type="button" aria-pressed="false" hidden title="Speak your tasks. Say &quot;next task&quot; to start a new one."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="mic-label">Dictate</span></button>
         <button class="add" type="submit">Add</button>
         <button class="go" id="go" type="button"><span id="goLabel">Get it Done</span> <span aria-hidden="true">→</span></button>
       </div>
@@ -1713,6 +1728,56 @@ If pass is false, note says in one or two sentences what to fix.`;
     render(true);
   }
 
+  /* ---------- Dictation: speak tasks into the add box ---------- */
+  // Claude's own speech-to-text fills the box as you talk. Saying "next task" or "new task" starts a new line,
+  // so one breath can add several tasks. Nothing is added until you press Add or Get it Done.
+  let dict = null;
+  const mic = $("mic"), partial = $("partial");
+  function addSpoken(text) {
+    let t = String(text || "").replace(/[ \t]*\b(?:next|new) task\b[.,!?]?[ \t]*/gi, "\n");
+    if (!input.value || /\n$/.test(input.value)) t = t.replace(/^[ \t]+/, "");
+    t = t.replace(/(^|\n)([a-z])/g, (m, a, b) => a + b.toUpperCase());
+    input.value = (input.value + t).replace(/\n{2,}/g, "\n");
+    grow(); input.scrollTop = input.scrollHeight;
+  }
+  function micState(state) {
+    const on = state === "listening", waiting = state === "starting" || state === "finishing";
+    mic.classList.toggle("live", on || state === "finishing");
+    mic.classList.toggle("wait", state === "starting");
+    mic.setAttribute("aria-pressed", String(on || waiting));
+    mic.querySelector(".mic-label").textContent = on ? "Stop" : state === "starting" ? "Starting…" : state === "finishing" ? "Finishing…" : "Dictate";
+    if (state === "idle") { partial.textContent = ""; partial.hidden = true; }
+  }
+  const DICT_MSG = {
+    not_granted: "Dictation is off for this page. Turn it on from the page's Permissions menu if you want it.",
+    unavailable: "Dictation isn't available here. Try Chrome or the Claude desktop app, or keep typing.",
+    rate_limited: "Dictation is busy right now. Try again in a moment.",
+    upstream_error: "The microphone or speech service stopped. Try again."
+  };
+  mic.addEventListener("click", () => {
+    if (!dict) return;
+    if (dict.active()) { dict.stop().catch(() => {}); return; }
+    input.focus();
+    // start() must run straight from the click, before anything is awaited.
+    dict.start().catch(e => {
+      const code = e && e.code;
+      if (code === "unavailable") mic.hidden = true;
+      if (DICT_MSG[code]) toast(DICT_MSG[code]);
+    });
+  });
+  async function setupDictation(C) {
+    try { dict = await C.use("dictation"); } catch (e) { dict = null; }
+    if (!dict) return;
+    dict.onPartial(({ text }) => { partial.textContent = text || ""; partial.hidden = !text; });
+    dict.onFinal(({ text }) => addSpoken(text));
+    dict.onState(({ state, reason }) => {
+      micState(state);
+      if (state === "idle" && reason === "time_limit") toast("Dictation stops after an hour. Press the mic to keep going.");
+      if (state === "idle" && reason === "unavailable") mic.hidden = true;
+    });
+    mic.hidden = false;
+  }
+
   /* ---------- Start ---------- */
   renderGreeting(""); render();
   // Keep Up next current as the clock moves past a task's time.
@@ -1722,6 +1787,7 @@ If pass is false, note says in one or two sentences what to fix.`;
   (async () => {
     const C = window.claude;
     if (!C || !C.use) { startDemo(); return; }
+    setupDictation(C);
     const [dbNs, userNs, s, m] = await Promise.all([C.use("db"), C.use("user"), C.use("sample"), C.use("mcp")]);
     sample = s; mcp = m;
     if (userNs) { try { const n = await userNs.name(); renderGreeting((n || "").trim().split(/\s+/)[0]); } catch (e) {} }
