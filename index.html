@@ -1615,7 +1615,7 @@ If pass is false, note says in one or two sentences what to fix.`;
           h("div", { class: "row" }, h("h2", null, h("i"), p.name), h("span", { class: "count", text: openCount + " open" })),
           h("p", { text: p.hint })),
         list.length ? list.map(card) : h("div", { class: "empty", text: older ? "All done here. Nothing open or due today." : tasks.size ? "Nothing here yet" : "Add a task above, then press Get it Done" }),
-        older ? h("button", { class: "older", type: "button", text: plural(older, "earlier finished task") + " in What you got done",
+        older ? h("button", { class: "older", type: "button", text: "See your earlier finished tasks ↓", title: "They're listed in What you got done, further down",
           onclick: () => document.querySelector(".history")?.scrollIntoView({ behavior: "smooth", block: "start" }) }) : null);
     }));
   }
