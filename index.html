@@ -131,6 +131,9 @@ button{cursor:pointer}
 .pile-hd h2 i{display:none}
 .pile-hd p{margin:0;font-size:15px;font-weight:600;opacity:.8}
 .pile-hd .count{font:700 14px/1 var(--mono);background:var(--ink);color:#fff;padding:7px 10px;border-radius:999px;white-space:nowrap}
+.older{all:unset;cursor:pointer;align-self:center;font-size:14px;font-weight:700;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.55);border:2px dashed var(--ink)}
+.older:hover{background:var(--paper)}
+.older:focus-visible{outline:4px solid var(--blue);outline-offset:3px}
 .empty{padding:28px 14px;font-size:16px;font-weight:600;text-align:center;background:rgba(255,255,255,.55);border:2px dashed var(--ink);border-radius:18px}
 
 .task{border:3px solid var(--ink);border-radius:18px;background:var(--paper);overflow:hidden;box-shadow:var(--shadow-sm);animation:pop .3s ease both}
@@ -1600,13 +1603,20 @@ If pass is false, note says in one or two sentences what to fix.`;
   function renderPiles() {
     const all = [...tasks.values()].filter(t => t.pile && (filter === "all" || t.area === filter));
     $("piles").replaceChildren(...Object.entries(PILES).map(([key, p]) => {
-      const list = pileSorted(key).filter(t => filter === "all" || t.area === filter);
+      // The piles show what's current: every open task (overdue ones too), and finished tasks only if
+      // they're due today or later, or were finished today. Older finished tasks stay in What you got done.
+      const inArea = pileSorted(key).filter(t => filter === "all" || t.area === filter);
+      const todayStart = periodStart("day").getTime();
+      const current = t => t.status !== "complete" || (dueDays(t.due) ?? -1) >= 0 || doneTime(t) >= todayStart || t.id === open;
+      const list = inArea.filter(current), older = inArea.length - list.length;
       const openCount = list.filter(t => t.status !== "complete").length;
       return h("section", { class: "pile", "data-pile": key },
         h("div", { class: "pile-hd" },
           h("div", { class: "row" }, h("h2", null, h("i"), p.name), h("span", { class: "count", text: openCount + " open" })),
           h("p", { text: p.hint })),
-        list.length ? list.map(card) : h("div", { class: "empty", text: tasks.size ? "Nothing here yet" : "Add a task above, then press Get it Done" }));
+        list.length ? list.map(card) : h("div", { class: "empty", text: older ? "All done here. Nothing open or due today." : tasks.size ? "Nothing here yet" : "Add a task above, then press Get it Done" }),
+        older ? h("button", { class: "older", type: "button", text: plural(older, "earlier finished task") + " in What you got done",
+          onclick: () => document.querySelector(".history")?.scrollIntoView({ behavior: "smooth", block: "start" }) }) : null);
     }));
   }
   function okItem(t, approved) {
