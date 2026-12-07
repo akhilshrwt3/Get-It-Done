@@ -73,10 +73,6 @@ button{cursor:pointer}
 .dot{width:12px;height:12px;border-radius:50%;background:var(--faint);flex:none;border:2px solid var(--ink)}
 
 .notice{padding:14px 18px;border-radius:var(--r-sm);border:3px solid var(--ink);background:var(--yellow);font-size:16px;font-weight:600;box-shadow:var(--shadow-sm)}
-.notice a{color:var(--ink);font-weight:800}
-.demo .adder textarea:disabled{cursor:not-allowed}
-.demo .adder button:disabled{opacity:.5;cursor:not-allowed}
-.demo .go:disabled:hover,.demo .go:disabled:active{transform:none;box-shadow:var(--shadow)}
 
 /* Helpers */
 .crew{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
@@ -149,6 +145,14 @@ button{cursor:pointer}
 .pill.bad{background:#FFE0DE}.pill.bad .dot{background:var(--bad)}
 .pill.you{background:#FFE0EF}.pill.you .dot{background:var(--pink)}
 @keyframes pulse{50%{opacity:.25}}
+.hero-top{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.nchip{display:inline-flex;align-items:center;gap:8px;font:800 13px/1 var(--font);letter-spacing:.04em;padding:9px 14px;border:3px solid var(--ink);border-radius:999px;background:var(--paper);color:var(--ink);text-decoration:none;box-shadow:var(--shadow-sm);cursor:pointer}
+.nchip:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.nchip:disabled{opacity:.6;cursor:wait;transform:none}
+.nchip .ndot{width:10px;height:10px;border-radius:50%;background:var(--good);border:2px solid var(--ink);flex:none}
+.nchip.busy .ndot{background:var(--blue);animation:pulse 1s ease-in-out infinite}
+.nchip.err{background:#FFE0DE}
+.nchip.err .ndot{background:var(--bad)}
 .mins{font:800 15px/1 var(--mono);color:#fff;background:var(--good);padding:6px 10px;border-radius:999px;border:2px solid var(--ink);margin-left:auto}
 
 .detail{padding:16px 18px 18px;display:flex;flex-direction:column;gap:14px;border-top:3px solid var(--ink);background:#FFFDF6}
@@ -305,7 +309,11 @@ textarea.edit-field{min-height:220px;resize:vertical}
 
 <div class="wrap">
   <header class="hero">
-    <span class="date" id="date">Today</span>
+    <div class="hero-top">
+      <span class="date" id="date">Today</span>
+      <a class="nchip" id="notionLink" target="_blank" rel="noopener" hidden></a>
+      <button class="nchip" id="notionBtn" type="button" hidden></button>
+    </div>
     <h1><span id="hello">Hello</span><span id="nameWrap" hidden>, <mark id="name"></mark></span>.</h1>
     <p class="sub" aria-live="polite"><span id="weekDone">0 done</span> this week, about <b id="weekMin">0 min</b> back in your pocket <span class="est" title="The helpers' own estimate. You can change it on any task.">EST.</span></p>
   </header>
@@ -365,95 +373,8 @@ textarea.edit-field{min-height:220px;resize:vertical}
 </div>
 <div class="toast" id="toast" role="status"></div>
 
-<script id="gid-logic">
-/* ---------- Task logic (pure, no page access) ----------
-   Dates, Up next ranking and the history rollover. Everything takes "now" as an argument
-   so tests/logic.test.js can run it in Node with a fixed clock. Keep this block free of DOM calls. */
-(function (root) {
-  const two = n => String(n).padStart(2, "0");
-  const ymd = d => d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate());
-  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-  const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-  // Whole days from today (local midnight) to a YYYY-MM-DD date. null when there's no valid date.
-  function dueDays(due, now = new Date()) {
-    if (!due || !DATE_RE.test(due)) return null;
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    return Math.round((new Date(due + "T00:00:00") - today) / 864e5);
-  }
-  const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
-  function dueText(due, now = new Date()) {
-    const d = dueDays(due, now); if (d == null) return "";
-    if (d < 0) return "Overdue by " + plural(-d, "day");
-    if (d === 0) return "Due today";
-    if (d === 1) return "Due tomorrow";
-    const date = new Date(due + "T00:00:00");
-    return "Due " + (d < 7 ? date.toLocaleDateString(undefined, { weekday: "long" }) : date.toLocaleDateString(undefined, { day: "numeric", month: "short" }));
-  }
-
-  // Lines typed or pasted into the add box, without list markers.
-  function splitLines(raw) {
-    return raw.split(/\n+/).map(s => s.replace(/^[-*•\d.)\s]+/, "").trim()).filter(Boolean);
-  }
-  // Takes the Sorter's due date and time when they're well formed. A written deadline replaces
-  // the automatic "due the day you added it", but never one the person set.
-  function applySorterDates(target, row) {
-    if ((!target.due || target.dueAuto) && DATE_RE.test(String(row.due || ""))) { target.due = String(row.due); target.dueAuto = false; }
-    if (!target.time && TIME_RE.test(String(row.time || ""))) target.time = String(row.time);
-    return target;
-  }
-  // Older saved tasks have no due date: they're due the day they were added.
-  function withDefaultDue(d) {
-    if (!d.due && d.created) { d.due = ymd(new Date(d.created)); d.dueAuto = true; }
-    return d;
-  }
-
-  /* Up next */
-  const NEXT_RANK = { needs_ok: 0, flagged: 1, your_turn: 2, approved: 3, done: 4, queued: 5 };
-  // Soonest day first; on that day timed tasks lead, earliest time first, and one whose time has passed
-  // stays up next until you complete it. Then what needs you most, then your arrow order, then the task added first.
-  function nextKey(t, now = new Date()) {
-    const d = dueDays(t.due, now), urgent = d != null && d <= 1;
-    const mins = t.time ? Number(t.time.slice(0, 2)) * 60 + Number(t.time.slice(3, 5)) : null;
-    const timed = urgent && mins != null;
-    return [urgent ? 0 : 1, urgent ? d : 0, timed ? 0 : 1, timed ? mins : 0, NEXT_RANK[t.status],
-      d == null ? 9999 : d, t.order ?? 1e9, t.num || 0];
-  }
-  function pickNext(list, busy, now = new Date()) {
-    const keyed = [...list].filter(t => t.status in NEXT_RANK && !(busy && busy.has(t.id))).map(t => [nextKey(t, now), t]);
-    keyed.sort(([x], [y]) => { for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; });
-    return keyed.length ? keyed[0][1] : null;
-  }
-
-  /* History and rollover */
-  // A task counts as done only once you tick it complete, the same rule as the Done list.
-  const doneTime = t => t.completedAt || t.finishedAt || t.created || 0;
-  function periodStart(p, now = new Date()) {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    if (p === "week") d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-    if (p === "month") d.setDate(1);
-    if (p === "year") { d.setMonth(0); d.setDate(1); }
-    return d;
-  }
-  // A finished task belongs to the day you finished it. A task that isn't done yet belongs to today,
-  // so anything left over from earlier days rolls forward until you tick it off.
-  const dayOf = (t, nowTs) => (t.status === "complete" ? doneTime(t) : nowTs);
-  // The tasks shown for a range: done (completed in it, newest first) and all (done plus everything unfinished).
-  function historySets(list, start, nowTs) {
-    const arr = [...list];
-    const done = arr.filter(t => t.status === "complete" && doneTime(t) >= start).sort((a, b) => doneTime(b) - doneTime(a));
-    const all = arr.filter(t => dayOf(t, nowTs) >= start);
-    return { done, all };
-  }
-
-  root.GidLogic = { two, ymd, DATE_RE, TIME_RE, dueDays, dueText, splitLines, applySorterDates, withDefaultDue,
-    NEXT_RANK, nextKey, pickNext, doneTime, periodStart, dayOf, historySets };
-})(typeof window !== "undefined" ? window : globalThis);
-</script>
 <script>
 (() => {
-  const { two, ymd, DATE_RE, TIME_RE, dueDays, dueText, splitLines, applySorterDates, withDefaultDue,
-    doneTime, periodStart, dayOf, historySets } = window.GidLogic;
   const AREAS = ["work", "home", "family", "money", "health"];
   const PILES = {
     agent:    { name: "Agent does it",   hint: "Finished for you, start to end" },
@@ -485,10 +406,6 @@ textarea.edit-field{min-height:220px;resize:vertical}
   let filter = "all";
   try { filter = localStorage.getItem("gid.filter") || "all"; } catch (e) {}
   let statusMsg = "";
-  // Demo mode: opened outside claude.ai (for example on GitHub Pages), the page shows sample tasks you can look at but not change.
-  let demo = false, toastLock = 0;
-  const REPO = "https://github.com/akhilshrwt3/Get-It-Done#make-your-own-copy";
-  function readOnly() { toast("This is a read-only demo. Make your own copy on claude.ai to add and change tasks.", true); toastLock = Date.now() + 1500; }
   const helpers = { sorter: new Map(), doer: new Map(), checker: new Map() };
   const lastLine = { sorter: "Waiting for new tasks", doer: "Waiting for sorted tasks", checker: "Nothing to check yet" };
 
@@ -513,20 +430,161 @@ textarea.edit-field{min-height:220px;resize:vertical}
     return { v: hh + "h " + String(mm).padStart(2, "0"), u: "min" };
   }
   const uid = () => "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  function toast(msg, force) {
-    // In demo mode the read-only message wins over any toast fired right after it.
-    if (!force && Date.now() < toastLock) return;
+  function toast(msg) {
     const t = $("toast"); t.textContent = msg; t.classList.add("show");
     clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 3200);
   }
   function notice(msg) { const n = $("notice"); n.textContent = msg || ""; n.hidden = !msg; }
 
+  /* ---------- Notion copy: how a task becomes a Notion row ---------- */
+  const N_STATUS = { inbox: "New", queued: "Sorted", doing: "Doer working", checking: "Checking", done: "Done by agent",
+    your_turn: "Your turn", needs_ok: "Needs your OK", approved: "Approved", flagged: "Needs a look", complete: "Complete" };
+  const N_PILE = { agent: "Agent does it", together: "We do it together", me: "Only I can do it" };
+  const N_DAY = /^\d{4}-\d{2}-\d{2}$/, N_TIME = /^\d{2}:\d{2}$/;
+  const n2 = n => String(n).padStart(2, "0");
+  function nOffset(iso) { const m = -new Date(iso).getTimezoneOffset(), a = Math.abs(m); return (m >= 0 ? "+" : "-") + n2(Math.floor(a / 60)) + ":" + n2(a % 60); }
+  function nDay(ms) { const d = new Date(ms); return d.getFullYear() + "-" + n2(d.getMonth() + 1) + "-" + n2(d.getDate()); }
+  function notionProps(t) {
+    const p = {
+      "Task": String(t.title || t.text || "Untitled").slice(0, 200),
+      "Done": t.status === "complete" ? "__YES__" : "__NO__",
+      "Status": N_STATUS[t.status] || "New",
+      "Pile": N_PILE[t.pile] || null,
+      "Life area": t.area ? t.area[0].toUpperCase() + t.area.slice(1) : null,
+      "Minutes saved": Number(t.minutes) || 0,
+      "You wrote": String(t.text || "").slice(0, 1900),
+      "Your part": String(t.yourPart || "").slice(0, 1900),
+      "Calendar reminder": t.reminderUrl || null,
+      "Gmail draft": t.gmailUrl || null,
+      "Task no": Number(t.num) || 0,
+      "App ID": t.id
+    };
+    if (t.due && N_DAY.test(t.due)) {
+      const timed = N_TIME.test(t.time || ""), iso = t.due + "T" + (timed ? t.time : "00:00") + ":00";
+      p["date:Due:start"] = timed ? iso + nOffset(iso) : t.due;
+      p["date:Due:is_datetime"] = timed ? 1 : 0;
+    } else p["date:Due:start"] = null;
+    if (t.status === "complete" && t.completedAt) { p["date:Completed on:start"] = nDay(t.completedAt); p["date:Completed on:is_datetime"] = 0; }
+    else p["date:Completed on:start"] = null;
+    return p;
+  }
+  // The page body in Notion is the agent's work for the task.
+  function notionBody(t) { return String(t.result || "").replace(/</g, "‹").replace(/>/g, "›").trim(); }
+  function nHash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + "." + s.length; }
+
+  /* ---------- Notion copy: keeping the database up to date ---------- */
+  // Every add, edit, tick or move is copied to the person's Notion database, one task at a time.
+  // The database's ids live in the "_notion" document beside the tasks. Changes in Notion don't come back.
+  const N_SCHEMA = `CREATE TABLE ("Task" TITLE, "Done" CHECKBOX, "Status" SELECT('New':gray, 'Sorted':gray, 'Doer working':blue, 'Checking':blue, 'Done by agent':green, 'Your turn':pink, 'Needs your OK':orange, 'Approved':yellow, 'Needs a look':red, 'Complete':green, 'Deleted in app':gray), "Pile" SELECT('Agent does it':yellow, 'We do it together':green, 'Only I can do it':pink), "Life area" SELECT('Work':blue, 'Home':brown, 'Family':purple, 'Money':green, 'Health':red), "Due" DATE, "Completed on" DATE, "Minutes saved" NUMBER, "You wrote" RICH_TEXT, "Your part" RICH_TEXT, "Calendar reminder" URL, "Gmail draft" URL, "Task no" NUMBER, "App ID" RICH_TEXT COMMENT 'Used by Get It Done to keep this row in sync. Please leave it as it is.')`;
+  let notionCfg = null, notionPrimed = false, nRunning = false, nState = "ok", nErr = "", nTimer = 0, nConnecting = false;
+  const nQueue = new Set();
+  const N_STOP = new Set(["needs_reauth", "server_not_connected", "server_not_found", "not_granted", "consent_required", "approval_required", "rate_limited", "blocked_by_policy"]);
+  function notionQueue(id, wait) {
+    if (!notionCfg || !mcp || !id || id[0] === "_") return;
+    nQueue.add(id); clearTimeout(nTimer); nTimer = setTimeout(notionRun, wait ?? 1500);
+  }
+  function nParse(r) {
+    const p = r && r.payload !== undefined ? r.payload : r;
+    if (typeof p === "string") { try { return { obj: JSON.parse(p), str: p }; } catch (e) { return { obj: null, str: p }; } }
+    return { obj: p, str: JSON.stringify(p || r || "") };
+  }
+  function nPageRef(r) {
+    const { obj, str } = nParse(r);
+    const pg = obj && Array.isArray(obj.pages) && obj.pages[0];
+    if (pg && pg.id) return { pid: String(pg.id), url: String(pg.url || "").split("?")[0] };
+    const m = str.match(/\\?"id\\?"\s*:\s*\\?"([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/);
+    const u = str.match(/https:\/\/(?:app\.notion\.com|www\.notion\.so)\/[^\s"'\\?)]+/);
+    return { pid: m ? m[1] : "", url: u ? u[0] : "" };
+  }
+  function nSafe(u) { return safeLink(u, /(^|\.)notion\.(so|com)$/); }
+  async function notionPush(t) {
+    const props = notionProps(t), sig = JSON.stringify(props), body = notionBody(t), bsig = nHash(body);
+    if (t.notionId && t.notionSig === sig && t.notionBody === bsig) return;
+    let pid = t.notionId || "", url = t.notionUrl || "";
+    if (!pid) {
+      const page = { properties: Object.fromEntries(Object.entries(props).filter(([, v]) => v != null)) };
+      if (body) page.content = body;
+      const ref = nPageRef(await mcp.callTool("Notion", "notion-create-pages", { parent: { data_source_id: notionCfg.ds }, pages: [page], allow_async: false }));
+      if (!ref.pid) throw { code: "no_page_id" };
+      pid = ref.pid; url = ref.url;
+    } else {
+      if (t.notionSig !== sig) await mcp.callTool("Notion", "notion-update-page", { page_id: pid, command: "update_properties", properties: props });
+      if (t.notionBody !== bsig && (body || t.notionBody)) await mcp.callTool("Notion", "notion-update-page", { page_id: pid, command: "replace_content", new_str: body || "No draft yet." });
+    }
+    const cur = tasks.get(t.id);
+    if (!cur) return;
+    Object.assign(cur, { notionId: pid, notionUrl: nSafe(url) || nSafe(cur.notionUrl) || "", notionSig: sig, notionBody: bsig });
+    save(cur, true);
+  }
+  async function notionRun() {
+    if (nRunning || !notionCfg || !mcp) return;
+    nRunning = true; renderNotion();
+    const later = [];
+    try {
+      while (nQueue.size) {
+        const id = nQueue.values().next().value; nQueue.delete(id);
+        const t = tasks.get(id);
+        if (!t) continue;
+        if (busy.has(id)) { later.push(id); continue; }
+        try { await notionPush(t); }
+        catch (e) {
+          if (N_STOP.has(e && e.code)) { nQueue.add(id); throw e; }
+          later.push(id); nErr = "Some tasks couldn't be copied to Notion. They'll be tried again.";
+        }
+      }
+      nState = later.length && nErr ? "error" : "ok"; if (nState === "ok") nErr = "";
+    } catch (e) {
+      nState = "error"; nErr = mcpMessage(e, "Notion").replace("couldn't save it. Check the details and try again.", "couldn't take the changes.");
+    } finally {
+      nRunning = false;
+      for (const id of later) nQueue.add(id);
+      if (later.length && nState === "ok") nTimer = setTimeout(notionRun, 4000);
+      renderNotion();
+    }
+  }
+  function notionRetry() { nState = "ok"; nErr = ""; for (const id of tasks.keys()) nQueue.add(id); notionRun(); }
+  async function notionConnect() {
+    if (!mcp || !col || nConnecting) return;
+    nConnecting = true; renderNotion();
+    try {
+      const { str } = nParse(await mcp.callTool("Notion", "notion-create-database", { title: "Get It Done",
+        description: "Tasks from the Get It Done app, copied here automatically. Edit tasks in the app: changes made here are not sent back.", schema: N_SCHEMA }));
+      const ds = (str.match(/collection:\/\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/) || [])[1];
+      const url = (str.match(/https:\/\/(?:app\.notion\.com|www\.notion\.so)\/[^\s"'\\?)<]+/) || [])[0] || "";
+      if (!ds) throw { code: "no_database" };
+      notionCfg = { ds, url: nSafe(url), created: Date.now() };
+      await col.doc("_notion").set(notionCfg);
+      toast("Notion database created. Copying your tasks now.");
+      notionRetry();
+    } catch (e) {
+      toast(e && e.code === "no_database" ? "Notion didn't say where the new database is. Try again." : mcpMessage(e, "Notion"));
+    } finally { nConnecting = false; renderNotion(); }
+  }
+  function renderNotion() {
+    const link = $("notionLink"), btn = $("notionBtn");
+    if (!mcp || !col) { link.hidden = btn.hidden = true; return; }
+    if (!notionCfg) {
+      link.hidden = true; btn.hidden = false; btn.className = "nchip"; btn.disabled = nConnecting;
+      btn.textContent = nConnecting ? "Setting up Notion…" : "Copy tasks to Notion";
+      btn.onclick = notionConnect; return;
+    }
+    if (nState === "error" && !nRunning) {
+      link.hidden = true; btn.hidden = false; btn.className = "nchip err"; btn.disabled = false;
+      btn.replaceChildren(h("i", { class: "ndot" }), "Notion not synced · Retry"); btn.title = nErr; btn.onclick = notionRetry; return;
+    }
+    btn.hidden = true; link.hidden = false;
+    link.className = "nchip" + (nRunning || nQueue.size ? " busy" : "");
+    link.replaceChildren(h("i", { class: "ndot" }), nRunning || nQueue.size ? "Notion · syncing…" : "Notion · synced");
+    link.title = "Open your Get It Done database in Notion";
+    const u = nSafe(notionCfg.url); if (u) link.href = u; else link.removeAttribute("href");
+  }
+
   /* ---------- Saving ---------- */
-  function save(t) {
-    if (demo) { readOnly(); render(true); return; }
+  function save(t, fromNotion) {
     tasks.set(t.id, t);
     render();
     if (!col) return;
+    if (!fromNotion) notionQueue(t.id);
     const body = JSON.parse(JSON.stringify(t));
     const prev = writes.get(t.id) || Promise.resolve();
     const p = prev.then(() => col.doc(t.id).set(body)).catch(e => {
@@ -536,9 +594,11 @@ textarea.edit-field{min-height:220px;resize:vertical}
     writes.set(t.id, p);
   }
   function remove(t) {
-    if (demo) { readOnly(); return; }
     tasks.delete(t.id); render();
     if (!col) return;
+    nQueue.delete(t.id);
+    if (notionCfg && mcp && t.notionId) mcp.callTool("Notion", "notion-update-page", { page_id: t.notionId, command: "update_properties",
+      properties: { "Status": "Deleted in app", "Done": "__NO__" } }).catch(() => {});
     const prev = writes.get(t.id) || Promise.resolve();
     writes.set(t.id, prev.then(() => col.doc(t.id).delete()).catch(() => toast("Couldn't delete that task.")));
   }
@@ -552,7 +612,7 @@ textarea.edit-field{min-height:220px;resize:vertical}
   // The status line under the add box shows the latest message from the helpers.
   function say(role, text) { statusMsg = text; renderTop(); if (role === "bot") toast(text); }
   function addFromText(raw) {
-    const lines = splitLines(raw);
+    const lines = raw.split(/\n+/).map(s => s.replace(/^[-*•\d.)\s]+/, "").trim()).filter(Boolean);
     if (!lines.length) return;
     statusMsg = "";
     for (const line of lines) save(newTask(line.slice(0, 400)));
@@ -608,7 +668,8 @@ Reply with only a JSON array of objects like {"entry": "<id>", "title": "...", "
           target.title = cleanText(r.title, 80) || t.text;
           target.pile = PILES[r.pile] ? r.pile : "together";
           target.area = AREAS.includes(r.area) ? r.area : "home";
-          applySorterDates(target, r);
+          if ((!target.due || target.dueAuto) && DATE_RE.test(String(r.due || ""))) { target.due = String(r.due); target.dueAuto = false; }
+          if (!target.time && TIME_RE.test(String(r.time || ""))) target.time = String(r.time);
           target.status = "queued";
           save(target); made++;
         });
@@ -664,6 +725,8 @@ ok_label: a 2 to 5 word name for the draft, like "Email to landlord", or "" if n
   }
 
   /* ---------- Gmail + Calendar ---------- */
+  const two = n => String(n).padStart(2, "0");
+  const ymd = d => d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate());
   function todayText() {
     const d = new Date();
     let tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
@@ -892,17 +955,16 @@ If pass is false, note says in one or two sentences what to fix.`;
     const dueIn = h("input", { id: "due-" + t.id, class: "hold", type: "date", value: t.due || "" });
     dueIn.addEventListener("change", () => {
       const v = dueIn.value; t.due = DATE_RE.test(v) ? v : ""; t.dueAuto = false; save(t); render(true);
-      remFailed.delete(t.id);
-      if (t.due && t.time) ensureReminder(t, true);
-      else if (t.reminderDone) toast("The reminder stays in Google Calendar. Delete it there if you don't need it.");
+      if (t.reminderDone) toast("The reminder is already in Google Calendar. Change its day there.");
+      else if (t.due && t.time) ensureReminder(t, true);
       else toast(t.due ? dueText(t.due) + "." : "Due date cleared.");
     });
     dueIn.addEventListener("blur", () => { if (pendingRender) render(); });
     const timeIn = h("input", { id: "time-" + t.id, class: "hold", type: "time", value: t.time || "" });
     timeIn.addEventListener("change", () => {
       const v = timeIn.value; t.time = TIME_RE.test(v) ? v : ""; remFailed.delete(t.id); save(t); render(true);
-      if (t.time && t.due) ensureReminder(t, true);
-      else if (t.reminderDone) toast("The reminder stays in Google Calendar. Delete it there if you don't need it.");
+      if (t.reminderDone) toast("The reminder is already in Google Calendar. Change its time there.");
+      else if (t.time && t.due) ensureReminder(t, true);
       else if (t.time) toast("Add a due date too, then the reminder goes into Google Calendar.");
     });
     timeIn.addEventListener("blur", () => { if (pendingRender) render(); });
@@ -925,8 +987,7 @@ If pass is false, note says in one or two sentences what to fix.`;
         t.result = body.value.trim().slice(0, 8000) || t.result;
         if (t.email && !t.gmailDone) t.email.body = t.result;
       }
-      editing = null; save(t); render(true);
-      if (t.reminderDone && needsReminder(t)) ensureReminder(t, true); else toast("Saved your changes.");
+      editing = null; save(t); render(true); toast("Saved your changes.");
     };
     kids.push(h("div", { class: "btns" },
       h("button", { class: "btn primary", type: "button", text: "Save changes", onclick: doSave }),
@@ -939,9 +1000,9 @@ If pass is false, note says in one or two sentences what to fix.`;
     if (editing === t.id && !isBusy) return editForm(t);
     const kids = [];
     if (t.text && t.text !== t.title) kids.push(h("p", { class: "wrote", text: "You wrote: " + t.text }));
-    if (!isBusy && t.pile && !demo) kids.push(optionsRow(t));
+    if (!isBusy && t.pile) kids.push(optionsRow(t));
     if (t.note) kids.push(h("p", { class: "note", text: t.note }));
-    if (t.reminderNote && !reminderSynced(t)) kids.push(h("p", { class: "note", text: (t.reminderDone ? "Reminder not updated: " : "Reminder not added: ") + t.reminderNote }));
+    if (t.reminderNote && !t.reminderDone) kids.push(h("p", { class: "note", text: "Reminder not added: " + t.reminderNote }));
     const k = kinds(t); if (k) kids.push(k);
     if (t.result) {
       const copyBtn = h("button", { class: "btn", type: "button", text: "Copy" });
@@ -949,22 +1010,20 @@ If pass is false, note says in one or two sentences what to fix.`;
       kids.push(h("div", { class: "block" }, h("span", { class: "eyebrow", text: "What the agent made" }), h("pre", { class: "result", text: t.result }), h("div", { class: "btns" }, copyBtn)));
     }
     if (t.yourPart) kids.push(h("div", { class: "block" }, h("span", { class: "eyebrow", text: "Your part" }), h("p", { class: "yours", text: t.yourPart })));
-    if (t.result && demo) kids.push(h("p", { class: "minrow", text: "Time saved: " + (t.minutes || 0) + " min" }));
-    else if (t.result) {
+    if (t.result) {
       const inp = h("input", { id: "min-" + t.id, class: "min-input hold", type: "number", min: "0", max: "600", step: "5", value: String(t.minutes || 0), "aria-label": "Minutes saved" });
       inp.addEventListener("change", () => { t.minutes = Math.max(0, Math.min(600, Math.round(Number(inp.value) || 0))); t.minutesEdited = true; save(t); toast("Time saved updated."); });
       inp.addEventListener("blur", () => { if (pendingRender) render(); });
       kids.push(h("label", { class: "minrow", for: "min-" + t.id }, "Time saved", inp, "min"));
     }
     const btns = [];
-    if (demo) { btns.push(...links(t)); if (btns.length) kids.push(h("div", { class: "btns" }, btns)); return h("div", { class: "detail" }, kids); }
     if (!isBusy && t.status === "needs_ok") btns.push(h("button", { class: "btn primary", type: "button", onclick: e => approve(t, e.currentTarget), text: approveLabel(t) }));
     btns.push(...links(t));
-    if (needsReminder(t) && !remBusy.has(t.id))
-      btns.push(h("button", { class: "btn", type: "button", text: t.reminderDone ? "Update reminder in Calendar" : "Add reminder to Calendar", onclick: () => { remFailed.delete(t.id); ensureReminder(t, true); } }));
+    if (t.time && t.due && !t.reminderDone && t.status !== "complete" && !remBusy.has(t.id) && !remPast(t))
+      btns.push(h("button", { class: "btn", type: "button", text: "Add reminder to Calendar", onclick: () => { remFailed.delete(t.id); ensureReminder(t, true); } }));
     if (!isBusy && t.status !== "complete" && t.status !== "inbox") btns.push(h("button", { class: "btn" + (t.status === "needs_ok" ? "" : " primary"), type: "button", onclick: () => markComplete(t), text: "Mark complete" }));
     if (!isBusy && t.status === "complete") btns.push(h("button", { class: "btn", type: "button", onclick: () => reopen(t), text: "Reopen" }));
-    if (!isBusy && t.pile && t.status !== "inbox" && !running) btns.push(h("button", { class: "btn", type: "button", onclick: () => { editing = null; Object.assign(t, { status: "queued", result: "", yourPart: "", needsOk: false, okLabel: "", note: "", email: null, event: null, gmailDone: false, gmailUrl: "", calendarDone: false }); save(t); toast("Queued again. Press Get it Done."); }, text: "Redo" }));
+    if (!isBusy && t.pile && t.status !== "inbox" && !running) btns.push(h("button", { class: "btn", type: "button", onclick: () => { editing = null; Object.assign(t, { status: "queued", result: "", yourPart: "", needsOk: false, okLabel: "", note: "", email: null, event: null, gmailDone: false, gmailUrl: "", calendarDone: false, calendarUrl: "" }); save(t); toast("Queued again. Press Get it Done."); }, text: "Redo" }));
     if (!isBusy) {
       const del = h("button", { class: "btn warn" + (armed === t.id ? " armed" : ""), type: "button", text: armed === t.id ? "Click again to delete" : "Delete" });
       del.addEventListener("click", () => { if (armed === t.id) { armed = null; open = null; remove(t); toast("Deleted."); } else { armed = t.id; render(); } });
@@ -990,9 +1049,9 @@ If pass is false, note says in one or two sentences what to fix.`;
         }
         where = "Google Calendar";
         if (t.event && !t.calendarDone) {
-          const r = await upsertEvent(t, "calendar", eventInput(t.event));
-          if (!r) { toast("This event is already being added. Check back in a minute."); if (btn) { btn.disabled = false; btn.textContent = approveLabel(t); } render(); return; }
-          t = r.task; t.calendarDone = true; if (r.url) t.calendarUrl = r.url; save(t);
+          const r = await mcp.callTool("Google Calendar", "create_event", eventInput(t.event));
+          const p = (r && r.payload) || {};
+          t.calendarDone = true; t.calendarUrl = safeLink(p.htmlLink || (p.event && p.event.htmlLink), /(^|\.)google\.com$/); save(t);
         }
       } catch (e) {
         toast(mcpMessage(e, where));
@@ -1010,7 +1069,7 @@ If pass is false, note says in one or two sentences what to fix.`;
     const out = [];
     if (t.email) out.push(h("span", { class: "kind mail", text: "Gmail draft" + (t.email.to.length ? " to " + t.email.to.join(", ") : "") + (t.gmailDone ? " · saved" : "") }));
     if (t.event) out.push(h("span", { class: "kind cal", text: "Calendar · " + eventWhen(t.event) + (t.calendarDone ? " · added" : "") }));
-    if (t.time && t.due) out.push(h("span", { class: "kind rem", text: "Reminder · " + reminderWhen(t) + (remBusy.has(t.id) ? (t.reminderDone ? " · updating…" : " · adding…") : reminderSynced(t) ? " · in Google Calendar" : t.reminderDone ? " · Calendar not updated yet" : " · not added yet") }));
+    if (t.time && t.due) out.push(h("span", { class: "kind rem", text: "Reminder · " + reminderWhen(t) + (t.reminderDone ? " · in Google Calendar" : remBusy.has(t.id) ? " · adding…" : " · not added yet") }));
     return out.length ? h("div", { class: "kinds" }, out) : null;
   }
   function links(t) {
@@ -1025,19 +1084,19 @@ If pass is false, note says in one or two sentences what to fix.`;
   function card(t, idx, list) {
     const isOpen = open === t.id, isBusy = busy.has(t.id), isDone = t.status === "complete";
     const isEditing = cardEdit === t.id && !isBusy;
-    const tick = h("button", { class: "tick", type: "button", disabled: isBusy || demo,
+    const tick = h("button", { class: "tick", type: "button", disabled: isBusy,
       "aria-label": (isDone ? "Put back on the list: " : "Mark complete: ") + (t.title || t.text), text: isDone ? "✓" : "",
       onclick: () => (isDone ? reopen(t) : markComplete(t)) });
     if (isDone) tick.classList.add("on");
     const acts = [];
-    if (!isDone && list && !demo) {
+    if (!isDone && list) {
       const canUp = idx > 0, canDown = idx < list.length - 1 && list[idx + 1].status !== "complete";
       acts.push(h("span", { class: "mvs" },
         h("button", { id: "mvu-" + t.id, class: "btn mv", type: "button", disabled: !canUp, "aria-label": "Move up: " + (t.title || t.text), text: "↑", onclick: () => move(t, -1) }),
         h("button", { id: "mvd-" + t.id, class: "btn mv", type: "button", disabled: !canDown, "aria-label": "Move down: " + (t.title || t.text), text: "↓", onclick: () => move(t, 1) })));
     }
     if (!isDone && t.reminderUrl) acts.push(h("a", { class: "btn", href: t.reminderUrl, target: "_blank", rel: "noopener", text: "Open reminder" }));
-    if (!isBusy && !demo) acts.push(h("button", { class: "btn", type: "button", "aria-expanded": String(isEditing), text: isEditing ? "Close" : "Edit",
+    if (!isBusy) acts.push(h("button", { class: "btn", type: "button", "aria-expanded": String(isEditing), text: isEditing ? "Close" : "Edit",
       onclick: () => { cardEdit = isEditing ? null : t.id; ledgerEdit = null; render(true); if (!isEditing) document.getElementById("ce-title-" + t.id)?.focus(); } }));
     return h("article", { class: "task s-" + t.status + (isOpen ? " open" : "") },
       h("div", { class: "card-top" }, tick, h("button", { class: "task-head", type: "button", "aria-expanded": String(isOpen), onclick: () => { open = isOpen ? null : t.id; armed = null; editing = null; render(true); } },
@@ -1058,13 +1117,22 @@ If pass is false, note says in one or two sentences what to fix.`;
     const ae = document.activeElement;
     if (!force && ae && ae.classList && ae.classList.contains("hold")) { pendingRender = true; renderTop(); renderNext(); return; }
     pendingRender = false;
-    renderTop(); renderNext(); renderFilters(); renderInbox(); renderPiles(); renderOk(); renderHelpers(); renderHistory();
+    renderTop(); renderNext(); renderFilters(); renderInbox(); renderPiles(); renderOk(); renderHelpers(); renderHistory(); renderNotion();
   }
 
   /* ---------- History: day, week, month, year ---------- */
   let period = "week";
   try { period = localStorage.getItem("gid.period") || "week"; } catch (e) {}
   const PERIODS = [["day", "Today"], ["week", "This week"], ["month", "This month"], ["year", "This year"]];
+  // A task counts as done only once you tick it complete, the same rule as the Done list.
+  const doneTime = t => t.completedAt || t.finishedAt || t.created || 0;
+  function periodStart(p) {
+    const n = new Date(), d = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+    if (p === "week") d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    if (p === "month") d.setDate(1);
+    if (p === "year") { d.setMonth(0); d.setDate(1); }
+    return d;
+  }
   function buckets(p, start) {
     const out = [];
     if (p === "day") for (let i = 0; i < 24; i += 3) out.push({ label: two(i) + ":00", from: new Date(start.getFullYear(), start.getMonth(), start.getDate(), i), to: new Date(start.getFullYear(), start.getMonth(), start.getDate(), i + 3) });
@@ -1077,9 +1145,13 @@ If pass is false, note says in one or two sentences what to fix.`;
     $("periods").replaceChildren(...PERIODS.map(([k, label]) => h("button", { class: "chip", type: "button", "aria-pressed": String(period === k),
       onclick: () => { period = k; try { localStorage.setItem("gid.period", k); } catch (e) {} renderHistory(); } }, label)));
     const start = periodStart(period).getTime();
-    // Unfinished tasks belong to today, so anything left over from earlier days rolls forward (see GidLogic.dayOf).
+    const done = [...tasks.values()].filter(t => t.status === "complete" && doneTime(t) >= start).sort((a, b) => doneTime(b) - doneTime(a));
+    // All tasks for this range: added in it, or finished in it.
+    // A finished task belongs to the day you finished it. A task that isn't done yet belongs to today,
+    // so anything left over from earlier days rolls forward until you tick it off.
     const nowTs = Date.now();
-    const { done, all: allIn } = historySets(tasks.values(), start, nowTs);
+    const dayOf = t => (t.status === "complete" ? doneTime(t) : nowTs);
+    const allIn = [...tasks.values()].filter(t => dayOf(t) >= start);
     const pct = allIn.length ? Math.round(done.length / allIn.length * 100) : 0, left = allIn.length - done.length;
     const mins = done.reduce((s, t) => s + (t.minutes || 0), 0), f = fmt(mins);
     const byPile = k => done.filter(t => t.pile === k).length;
@@ -1100,7 +1172,7 @@ If pass is false, note says in one or two sentences what to fix.`;
     const inB = (ts, b) => ts >= b.from.getTime() && ts < b.to.getTime();
     for (const b of bs) {
       b.n = done.filter(t => inB(doneTime(t), b)).length;
-      b.all = allIn.filter(t => inB(dayOf(t, nowTs), b)).length;
+      b.all = allIn.filter(t => inB(dayOf(t), b)).length;
     }
     const max = Math.max(1, ...bs.map(b => b.all));
     const ht = n => (n ? Math.max(4, Math.round(n / max * 82)) : 3) + "%";
@@ -1116,7 +1188,7 @@ If pass is false, note says in one or two sentences what to fix.`;
     const pos = new Map(); let k = 0;
     for (const key of Object.keys(PILES)) for (const x of pileSorted(key)) pos.set(x.id, k++);
     for (const t of [...allIn].sort((a, b) => (pos.get(a.id) ?? 1e9) - (pos.get(b.id) ?? 1e9) || a.num - b.num)) {
-      const d = new Date(dayOf(t, nowTs));
+      const d = new Date(dayOf(t));
       const isToday = ymd(d) === ymd(new Date(nowTs));
       const key = period === "year" ? d.toLocaleDateString(undefined, { month: "long", year: "numeric" })
         : (isToday ? "Today · " : "") + d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
@@ -1134,138 +1206,49 @@ If pass is false, note says in one or two sentences what to fix.`;
   }
   /* ---------- Calendar reminders for tasks with a time ---------- */
   // Any task with a day and a clock time gets its own event in Google Calendar, with no guests.
+  const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
   const remBusy = new Set(), remFailed = new Set();
   const STOP_CODES = new Set(["needs_reauth", "server_not_connected", "server_not_found", "not_granted", "consent_required", "approval_required", "rate_limited"]);
   const remPast = t => new Date(t.due + "T" + t.time + ":00").getTime() < Date.now();
-  // The reminder in Calendar matches the task's day, time and name.
-  const reminderSynced = t => !!t.reminderDone && t.reminderAt === t.due + " " + t.time &&
-    (t.reminderTitle == null || t.reminderTitle === (t.title || t.text));
-  const needsReminder = t => !!(t.time && t.due) && t.status !== "complete" && !remPast(t) && !reminderSynced(t);
-  function reminderInput(t) {
-    const [hh, mm] = t.time.split(":").map(Number), m = Math.min(hh * 60 + mm + 30, 23 * 60 + 59);
-    const end = two(Math.floor(m / 60)) + ":" + two(m % 60);
-    return {
-      summary: t.title || t.text,
-      startTime: t.due + "T" + t.time + ":00", endTime: t.due + "T" + end + ":00",
-      description: "Reminder from Get It Done. You wrote: " + t.text,
-      notificationLevel: "NONE",
-      overrideReminders: [{ method: "popup", minutes: 15 }, { method: "popup", minutes: 0 }]
-    };
-  }
   async function ensureReminder(t, manual) {
-    t = tasks.get(t.id) || t;
-    if (!needsReminder(t) || remBusy.has(t.id)) {
-      if (manual && t.time && t.due && remPast(t) && !reminderSynced(t)) toast("That time has already passed, so the reminder wasn't " + (t.reminderDone ? "moved." : "added."));
-      return "skip";
-    }
+    if (!t.time || !t.due || t.reminderDone || remBusy.has(t.id) || t.status === "complete") return "skip";
+    if (remPast(t)) { if (manual) toast("That time has already passed, so no reminder was added."); return "skip"; }
     if (!mcp) { if (manual) toast("Calendar reminders only work when this page is open on claude.ai."); return "skip"; }
-    const updating = !!t.reminderDone, id = t.id;
-    // An old reminder whose id we never kept can't be moved from here; adding another would duplicate it.
-    if (updating && !storedEventId(t, "reminder")) { if (manual) toast("The reminder is already in Google Calendar. Change it there."); return "skip"; }
-    const want = { at: t.due + " " + t.time, title: t.title || t.text };
     remBusy.add(t.id); render();
     try {
-      const r = await upsertEvent(t, "reminder", reminderInput(t));
-      if (!r) return "skip";
-      t = r.task;
-      Object.assign(t, { reminderDone: true, reminderNote: "", reminderAt: want.at, reminderTitle: want.title });
-      if (r.url) t.reminderUrl = r.url;
-      save(t);
-      if (manual) toast(updating ? "Reminder updated in Google Calendar." : "Reminder added to Google Calendar.");
+      const [hh, mm] = t.time.split(":").map(Number), m = Math.min(hh * 60 + mm + 30, 23 * 60 + 59);
+      const end = two(Math.floor(m / 60)) + ":" + two(m % 60);
+      const r = await mcp.callTool("Google Calendar", "create_event", {
+        summary: t.title || t.text,
+        startTime: t.due + "T" + t.time + ":00", endTime: t.due + "T" + end + ":00",
+        description: "Reminder from Get It Done. You wrote: " + t.text,
+        notificationLevel: "NONE",
+        overrideReminders: [{ method: "popup", minutes: 15 }, { method: "popup", minutes: 0 }]
+      });
+      const p = (r && r.payload) || {};
+      Object.assign(t, { reminderDone: true, reminderNote: "", reminderAt: t.due + " " + t.time,
+        reminderUrl: safeLink(p.htmlLink || (p.event && p.event.htmlLink), /(^|\.)google\.com$/) });
+      remBusy.delete(t.id); save(t);
+      if (manual) toast("Reminder added to Google Calendar.");
       return "ok";
     } catch (e) {
-      t = tasks.get(id); if (!t) return "error";
-      remFailed.add(t.id);
+      remBusy.delete(t.id); remFailed.add(t.id);
       t.reminderNote = mcpMessage(e, "Google Calendar"); save(t);
       if (manual) toast(t.reminderNote);
       return (e && e.code) || "error";
-    } finally {
-      remBusy.delete(id); render();
     }
   }
   async function syncReminders() {
-    const list = [...tasks.values()].filter(t => needsReminder(t) && !remFailed.has(t.id));
+    const list = [...tasks.values()].filter(t => t.time && t.due && !t.reminderDone && t.status !== "complete" && !remFailed.has(t.id) && !remPast(t));
     if (!list.length || !mcp) return;
     let made = 0;
     for (const t of list) {
       if (ctl && ctl.signal.aborted) break;
       const r = await ensureReminder(t);
       if (r === "ok") made++;
-      else if (STOP_CODES.has(r)) { toast(tasks.get(t.id)?.reminderNote || mcpMessage({ code: r }, "Google Calendar")); break; }
+      else if (STOP_CODES.has(r)) { toast(t.reminderNote); break; }
     }
-    if (made) toast(plural(made, "reminder") + " saved in Google Calendar.");
-  }
-
-  /* ---------- One Calendar event per task ---------- */
-  // Each task owns at most one reminder event and one approved event. Their ids are kept on the task in
-  // your saved tasks, so an edit updates the same event and a retry never adds a second one.
-  // Before a create, the task is marked pending (saved, so other tabs and devices see it too). If the page
-  // closes or the call fails after Calendar may already have made the event, the next try looks the event
-  // up by a reference written into its description, instead of creating it again.
-  const TAB = uid(), PENDING_MS = 2 * 60 * 1000;
-  function idFromLink(url) {
-    try {
-      const eid = new URL(url).searchParams.get("eid"); if (!eid) return "";
-      let b = eid.replace(/-/g, "+").replace(/_/g, "/"); while (b.length % 4) b += "=";
-      return atob(b).split(" ")[0] || "";
-    } catch (e) { return ""; }
-  }
-  function eventIdOf(p) {
-    if (!p || typeof p !== "object") return "";
-    const ev = p.event && typeof p.event === "object" ? p.event : p;
-    const id = ev.id || ev.eventId || p.id || p.eventId;
-    return typeof id === "string" && id ? id : idFromLink(ev.htmlLink || p.htmlLink);
-  }
-  const eventLink = p => safeLink(p && (p.htmlLink || (p.event && p.event.htmlLink)), /(^|\.)google\.com$/);
-  const eventRef = (t, kind) => "gid-" + t.id + "-" + kind;
-  // Tasks saved before ids were kept only have the event's link, which carries its id.
-  const storedEventId = (t, kind) => t[kind + "EventId"] || (kind === "reminder" ? (t.reminderDone ? idFromLink(t.reminderUrl) : "") : idFromLink(t.calendarUrl));
-  async function findEvent(ref, day) {
-    const next = new Date(day + "T00:00:00"); next.setDate(next.getDate() + 1);
-    const r = await mcp.callTool("Google Calendar", "list_events", { fullText: ref, startTime: day + "T00:00:00", endTime: ymd(next) + "T00:00:00", pageSize: 10 });
-    const p = (r && r.payload) || {};
-    const list = (Array.isArray(p) ? p : p.events || p.items || []).filter(e => e && typeof e === "object");
-    const hit = list.find(e => String(e.description || "").includes(ref)) || (list.length === 1 && list[0].description == null ? list[0] : null);
-    return hit ? { id: eventIdOf(hit), url: eventLink(hit) } : null;
-  }
-  // Returns { task, id, url } once the event exists and matches input, or null when another tab or device is already creating it.
-  async function upsertEvent(t, kind, input) {
-    const ref = eventRef(t, kind), pk = kind + "Pending", ik = kind + "EventId";
-    input = { ...input, description: (input.description ? input.description + "\n\n" : "") + "Get It Done ref: " + ref };
-    const cur = () => tasks.get(t.id);
-    let id = storedEventId(t, kind), url = "";
-    const pend = t[pk];
-    if (!id && pend) {
-      if (pend.tab !== TAB && Date.now() - pend.at < PENDING_MS) return null;
-      try {
-        const found = await findEvent(ref, pend.day);
-        if (found && found.id) ({ id, url } = found);
-      } catch (e) {
-        // Without the lookup we can't tell, so we only go on to create when the page simply isn't allowed to look.
-        if (!e || e.code !== "not_granted") throw e;
-      }
-    }
-    if (id) {
-      const { allDay, ...rest } = input;
-      const r = await mcp.callTool("Google Calendar", "update_event", { eventId: id, allDay: !!allDay, ...rest });
-      const x = cur(); if (!x) return null;
-      x[ik] = id; x[pk] = null;
-      return { task: x, id, url: eventLink((r && r.payload) || {}) || url };
-    }
-    const base = cur() || t;
-    base[pk] = { at: Date.now(), tab: TAB, day: input.startTime.slice(0, 10) }; save(base);
-    let r;
-    try { r = await mcp.callTool("Google Calendar", "create_event", input); }
-    catch (e) {
-      // These codes mean Calendar never got the request, so a retry can create without looking first.
-      const x = cur(); if (x && e && STOP_CODES.has(e.code)) { x[pk] = null; save(x); }
-      throw e;
-    }
-    const p = (r && r.payload) || {};
-    const x = cur(); if (!x) return null;
-    id = eventIdOf(p);
-    x[ik] = id || ""; x[pk] = null;
-    return { task: x, id, url: eventLink(p) };
+    if (made) toast(plural(made, "reminder") + " added to Google Calendar.");
   }
   function reminderWhen(t) {
     const d = new Date(t.due + "T00:00:00");
@@ -1273,11 +1256,26 @@ If pass is false, note says in one or two sentences what to fix.`;
   }
 
   /* ---------- Due dates + up next ---------- */
+  const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  function dueDays(due) {
+    if (!due || !DATE_RE.test(due)) return null;
+    const n = new Date(), today = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+    return Math.round((new Date(due + "T00:00:00") - today) / 864e5);
+  }
+  function dueText(due) {
+    const d = dueDays(due); if (d == null) return "";
+    if (d < 0) return "Overdue by " + plural(-d, "day");
+    if (d === 0) return "Due today";
+    if (d === 1) return "Due tomorrow";
+    const date = new Date(due + "T00:00:00");
+    return "Due " + (d < 7 ? date.toLocaleDateString(undefined, { weekday: "long" }) : date.toLocaleDateString(undefined, { day: "numeric", month: "short" }));
+  }
   function dueChip(t) {
     const d = dueDays(t.due);
     if (d == null || t.status === "complete") return null;
     return h("span", { class: "due" + (d < 0 ? " late" : d <= 1 ? " soon" : ""), text: dueText(t.due) + (t.time ? ", " + t.time : "") });
   }
+  const NEXT_RANK = { needs_ok: 0, flagged: 1, your_turn: 2, approved: 3, done: 4, queued: 5 };
   const NEXT_WHY = {
     needs_ok: "Waiting for your OK before it goes anywhere.",
     flagged: "The Checker wants you to take a look.",
@@ -1286,7 +1284,21 @@ If pass is false, note says in one or two sentences what to fix.`;
     done: "Finished by the agent. Read it and mark it complete.",
     queued: "Press Get it Done to start it."
   };
-  function pickNext() { return window.GidLogic.pickNext(tasks.values(), busy, new Date()); }
+  function pickNext() {
+    // Soonest day first; on that day timed tasks lead, earliest time first, and one whose time has passed
+    // stays up next until you complete it. Then what needs you most, then your arrow order, then the task added first.
+    const now = new Date(), nowMin = now.getHours() * 60 + now.getMinutes();
+    const key = t => {
+      const d = dueDays(t.due), urgent = d != null && d <= 1;
+      const mins = t.time ? Number(t.time.slice(0, 2)) * 60 + Number(t.time.slice(3, 5)) : null;
+      const timed = urgent && mins != null;
+      return [urgent ? 0 : 1, urgent ? d : 0, timed ? 0 : 1, timed ? mins : 0, NEXT_RANK[t.status],
+        d == null ? 9999 : d, t.order ?? 1e9, t.num || 0];
+    };
+    const list = [...tasks.values()].filter(t => t.status in NEXT_RANK && !busy.has(t.id));
+    list.sort((a, b) => { const x = key(a), y = key(b); for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; });
+    return list[0] || null;
+  }
   function renderNext() {
     const el = $("next"), t = pickNext();
     el.hidden = !t;
@@ -1335,7 +1347,7 @@ If pass is false, note says in one or two sentences what to fix.`;
     return h("div", { class: "row-edit" },
       h("label", { class: "opt", for: id("title") }, "Task name", f.title),
       h("div", { class: "opts" }, opts),
-      t.reminderDone ? h("p", { class: "wrote", text: "This task has a reminder in Google Calendar. A new name, day or time here moves that same reminder." }) : null,
+      t.reminderDone ? h("p", { class: "wrote", text: "This task already has a reminder in Google Calendar. If you change the day or time here, change it there too." }) : null,
       h("div", { class: "btns" },
         h("button", { class: "btn primary", type: "button", text: "Save changes", onclick: () => saveRowEdit(t, f) }),
         h("button", { class: "btn", type: "button", text: "Cancel", onclick: () => { ledgerEdit = null; cardEdit = null; render(true); } })));
@@ -1353,8 +1365,8 @@ If pass is false, note says in one or two sentences what to fix.`;
     }
     if (f.area && AREAS.includes(f.area.value)) t.area = f.area.value;
     ledgerEdit = null; cardEdit = null; remFailed.delete(t.id); save(t); render(true);
-    if (needsReminder(t) && (whenChanged || t.reminderDone)) ensureReminder(t, true);
-    else if (whenChanged && t.reminderDone && !(t.time && t.due)) toast("Saved. The reminder stays in Google Calendar. Delete it there if you don't need it.");
+    if (whenChanged && t.reminderDone) toast("Saved. The reminder in Google Calendar keeps its old time, so change it there.");
+    else if (whenChanged && t.time && t.due && t.status !== "complete") ensureReminder(t, true);
     else toast("Saved your changes.");
   }
   function renderTop() {
@@ -1437,7 +1449,7 @@ If pass is false, note says in one or two sentences what to fix.`;
   function okItem(t, approved) {
     const copyBtn = h("button", { class: "btn", type: "button", text: "Copy" });
     copyBtn.addEventListener("click", () => copy(t.result, copyBtn));
-    const btns = demo ? [...links(t), copyBtn] : approved
+    const btns = approved
       ? [...links(t), copyBtn, h("button", { class: "btn primary", type: "button", onclick: () => markComplete(t), text: "Mark sent" })]
       : [h("button", { class: "btn primary", type: "button", onclick: e => approve(t, e.currentTarget), text: approveLabel(t) }), copyBtn];
     btns.push(h("button", { class: "btn", type: "button", onclick: () => showTask(t.id), text: "Open" }));
@@ -1474,85 +1486,6 @@ If pass is false, note says in one or two sentences what to fix.`;
     getItDone();
   });
 
-  /* ---------- Demo mode ---------- */
-  // Made-up sample tasks, with dates set relative to today so the board, Up next and history always look current.
-  function demoTasks() {
-    const day = n => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
-    const at = (n, hh, mm) => { const d = new Date(); d.setDate(d.getDate() + n); d.setHours(hh, mm || 0, 0, 0); return d.getTime(); };
-    const base = { text: "", result: "", yourPart: "", needsOk: false, okLabel: "", minutes: 0, note: "", dueAuto: false };
-    const list = [
-      { title: "Email Sam about moving the team sync to Thursday", pile: "together", area: "work", status: "needs_ok", due: day(0), minutes: 10,
-        text: "email sam to move team sync to thursday", needsOk: true, okLabel: "Email to Sam: team sync on Thursday",
-        result: "Hi Sam,\n\nCould we move this week's team sync from Wednesday to Thursday at the same time? A client call landed on Wednesday morning and I'd rather not rush either one.\n\nIf Thursday doesn't work for you, I'm free Friday before noon too.\n\nThanks,\nAlex",
-        email: { to: ["sam@example.com"], subject: "Moving our team sync to Thursday", body: "" },
-        yourPart: "Check it reads right, then approve it to save it as a Gmail draft and send it yourself." },
-      { title: "Book dinner with Priya next Friday", pile: "together", area: "family", status: "needs_ok", due: day(7), minutes: 5,
-        text: "dinner with priya next friday 7:30", needsOk: true, okLabel: "Calendar event: dinner with Priya",
-        result: "Dinner with Priya, next Friday from 19:30 to 21:30 at Luca's on Market Street. A calendar event with no invites is ready to add.",
-        event: { title: "Dinner with Priya", date: day(7), start: "19:30", end: "21:30", location: "Luca's, Market Street", notes: "Table for two. Call the restaurant to confirm." },
-        yourPart: "Call Luca's to book the table." },
-      { title: "Plan meals for the week", pile: "agent", area: "home", status: "done", due: day(0), minutes: 25, finishedAt: at(0, 8, 40),
-        text: "meal plan for the week, something quick on weeknights",
-        result: "Mon: Lemon chicken traybake with potatoes and green beans (35 min)\nTue: Veggie fried rice with eggs (20 min)\nWed: Pasta with tomato, spinach and ricotta (20 min)\nThu: Fish tacos with slaw (25 min)\nFri: Homemade pizza night\nSat: Chilli in the slow cooker, extra for Sunday\nSun: Leftover chilli with baked potatoes\n\nShopping list: chicken thighs, potatoes, green beans, lemons, eggs, frozen peas, rice, pasta, spinach, ricotta, white fish, tortillas, cabbage, pizza bases, mozzarella, minced beef, kidney beans, tinned tomatoes." },
-      { title: "Write a birthday message for Grandma", pile: "together", area: "family", status: "your_turn", due: day(2), minutes: 10,
-        text: "birthday card for grandma, she turns 80",
-        result: "Happy 80th birthday, Grandma! Thank you for every Sunday lunch, every story and every time you saved me the last slice of cake. Here's to many more years of your laugh filling the room. With all my love.",
-        yourPart: "Write it into the card, sign it and post it by Thursday." },
-      { title: "Call the dentist to book a check-up", pile: "me", area: "health", status: "your_turn", due: day(1), time: "10:00", minutes: 5,
-        text: "call dentist tomorrow at 10 for a check-up", reminderDone: true,
-        result: "Call script:\n1. \"Hi, I'd like to book a routine check-up and clean.\"\n2. Give your name and date of birth.\n3. Ask for a weekday morning in the next two weeks.\n4. Ask whether your insurance covers the clean.\n\nHave ready: your calendar, insurance card.",
-        yourPart: "Make the call. It should take about five minutes." },
-      { title: "Send the car insurance documents", pile: "me", area: "money", status: "your_turn", due: day(-1), minutes: 10,
-        text: "send car insurance docs",
-        result: "Checklist:\n- Scan the signed renewal form\n- Photo of your driving licence, both sides\n- Proof of address from the last three months\n- Upload all three on the insurer's website under My documents",
-        yourPart: "Find the papers and upload them." },
-      { title: "Pay the electricity bill", pile: "me", area: "money", status: "your_turn", due: day(3), minutes: 5,
-        text: "pay electricity bill by the end of the week",
-        result: "Checklist:\n- Log in to the energy supplier's site\n- Check the meter reading matches the bill\n- Pay by card or set up a direct debit so it's automatic next time",
-        yourPart: "Pay it yourself. The agent never pays anything." },
-      { title: "Find a weekend for the family trip", pile: "together", area: "family", status: "flagged", due: day(5),
-        text: "find a weekend for the family trip",
-        note: "The Checker wasn't happy: It doesn't know whose calendars to compare. Add who's coming and press Redo." },
-      { title: "Reply to the landlord about the boiler", pile: "together", area: "home", status: "approved", due: day(0), minutes: 10,
-        text: "reply to landlord about boiler repair", needsOk: true, okLabel: "Email to the landlord", gmailDone: true,
-        result: "Hi Jordan,\n\nThanks for sending someone about the boiler. Tuesday between 9 and 12 works for me. I'll make sure someone is home.\n\nBest,\nAlex",
-        email: { to: ["landlord@example.com"], subject: "Boiler repair visit", body: "" } },
-      { title: "Summarize the Q3 budget notes", pile: "agent", area: "work", status: "complete", due: day(-1), minutes: 30, completedAt: at(-1, 15, 10),
-        text: "summarize the q3 budget notes for the team",
-        result: "Q3 budget in short:\n- Spending came in 4% under plan.\n- Travel was the biggest saving.\n- Software costs rose with two new tools.\n- Proposal: move the travel savings to Q4 training." },
-      { title: "Pick up the dry cleaning", pile: "me", area: "home", status: "complete", due: day(-2), minutes: 0, completedAt: at(-2, 18, 0),
-        text: "pick up dry cleaning", result: "Ticket number is on the fridge. The shop closes at 18:30.", yourPart: "Pick it up on the way home." },
-      { title: "Draft a packing list for the beach weekend", pile: "agent", area: "family", status: "complete", due: day(0), minutes: 15, completedAt: at(0, 9, 30),
-        text: "packing list for the beach weekend",
-        result: "Clothes: swimsuits, two outfits each, a warm layer for evenings\nBeach: towels, sun cream, hats, umbrella, cool box\nOther: chargers, snacks for the drive, first-aid kit" },
-      { title: "Book the car service", pile: "together", area: "money", status: "complete", due: day(-3), minutes: 15, completedAt: at(-3, 12, 0),
-        text: "book car service", result: "Three garages within 5 km had a slot next week. The cheapest is 129 for a standard service.", yourPart: "Booked it online." }
-    ];
-    return list.map((t, i) => {
-      const o = { ...base, ...t, id: "demo" + (i + 1), num: i + 1, created: at(-3 + Math.min(i % 4, 3), 9) };
-      if (o.text === "") o.text = o.title;
-      if (o.email) o.email.body = o.result;
-      if (o.status === "complete") o.prevStatus = o.pile === "agent" ? "done" : "your_turn";
-      if (o.completedAt && o.created > o.completedAt) o.created = o.completedAt - 36e5;
-      return o;
-    });
-  }
-  function startDemo() {
-    demo = true;
-    document.body.classList.add("demo");
-    for (const t of demoTasks()) tasks.set(t.id, t);
-    input.disabled = true;
-    input.placeholder = "This is a demo with made-up tasks, so adding is off.";
-    for (const b of document.querySelectorAll("#composer button")) b.disabled = true;
-    statusMsg = "Demo mode: look around, nothing here can be changed.";
-    lastLine.sorter = "Sorted 13 sample tasks"; lastLine.doer = "Finished the sample work"; lastLine.checker = "Checked every sample task";
-    const n = $("notice");
-    n.replaceChildren("You're looking at a read-only demo with made-up tasks. To add your own and let the helpers work, ",
-      h("a", { href: REPO, target: "_blank", rel: "noopener", text: "make your own copy on claude.ai" }), ".");
-    n.hidden = false;
-    render(true);
-  }
-
   /* ---------- Start ---------- */
   renderGreeting(""); render();
   // Keep Up next current as the clock moves past a task's time.
@@ -1561,7 +1494,7 @@ If pass is false, note says in one or two sentences what to fix.`;
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { renderGreeting(); render(); } });
   (async () => {
     const C = window.claude;
-    if (!C || !C.use) { startDemo(); return; }
+    if (!C || !C.use) { notice("Open this page on claude.ai to save tasks and let the helpers work."); return; }
     const [dbNs, userNs, s, m] = await Promise.all([C.use("db"), C.use("user"), C.use("sample"), C.use("mcp")]);
     sample = s; mcp = m;
     if (userNs) { try { const n = await userNs.name(); renderGreeting((n || "").trim().split(/\s+/)[0]); } catch (e) {} }
@@ -1575,11 +1508,17 @@ If pass is false, note says in one or two sentences what to fix.`;
       col.onSnapshot(snap => {
         if (!snap.metadata.fromCache) { clearTimeout(slow); notice(notes.join(" ")); }
         for (const ch of snap.docChanges()) {
+          if (ch.doc.id[0] === "_") {
+            if (ch.doc.id === "_notion") { const c = ch.type === "removed" ? null : ch.doc.data(); notionCfg = c && c.ds ? c : null; }
+            continue;
+          }
           if (busy.has(ch.doc.id)) continue;
           if (ch.type === "removed") tasks.delete(ch.doc.id);
-          else tasks.set(ch.doc.id, withDefaultDue({ ...ch.doc.data() }));
+          else { const d = { ...ch.doc.data() }; if (!d.due && d.created) { d.due = ymd(new Date(d.created)); d.dueAuto = true; } tasks.set(ch.doc.id, d); }
         }
         render();
+        // Once the saved tasks are in, copy anything new or changed to Notion.
+        if (notionCfg && !notionPrimed && !snap.metadata.fromCache) { notionPrimed = true; for (const id of tasks.keys()) notionQueue(id, 2500); }
       }, () => { clearTimeout(slow); notice("Your saved tasks can't be loaded right now. New tasks won't be kept."); col = null; });
     } else {
       notes.push("Tasks aren't being saved in this view.");
@@ -1590,3 +1529,4 @@ If pass is false, note says in one or two sentences what to fix.`;
   })();
 })();
 </script>
+
