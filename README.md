@@ -30,6 +30,7 @@ The three piles:
 - **Paste a whole list.** Each line becomes its own task.
 - **Just remind me.** Tick it before adding, and simple tasks like "drink water" skip the Doer and Checker: they're sorted, dated and timed, then go straight onto your list with a reminder.
 - **Day templates.** Save today's tasks as a named template, then add the whole set for today or tomorrow in one tap. Their reminders are set up too. **Edit** a template to rename it, change each task's name, time and pile, or add and remove tasks. Each task has its own **Just remind me** switch: on, it goes straight onto your list; off, the helpers work on it when you press Get it Done.
+- **Timers.** Every open task has a **Timer**: 15 min, 30 min, 1 hour, 2 hours or your own minutes, and **Repeat** for things like "drink water every hour". When it ends, the page chimes, flashes the tab title and shows a pop-up with OK, 5 more min and Mark done. Running timers show on the task and in a Timers strip at the top. They only ring while the page is open, and they're kept in your browser, so a reload keeps them going.
 - **Tomorrow.** Every open task has a Tomorrow button that moves it to the next day (a repeating task skips to its next repeat day).
 - **Dictate.** Press the mic next to Add and speak your tasks. Say "next task" to start a new one. It uses Claude's own speech-to-text, in Chrome and the Claude desktop app.
 - **Due dates.** Every task is due the day you add it, unless you write a deadline. Overdue tasks get a red tag.

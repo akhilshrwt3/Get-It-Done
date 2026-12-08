@@ -338,6 +338,27 @@ a.btn{text-decoration:none;color:var(--ink);display:inline-block}
 .due{font:700 13px/1 var(--font);padding:6px 10px;border-radius:999px;border:2px solid var(--ink);background:var(--paper);white-space:nowrap}
 .due.soon{background:var(--yellow)}
 .due.rep{background:#E3E9FF}
+/* Timers */
+.due.timer{background:var(--ink);color:#fff;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.timers{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:12px 16px;border:3px solid var(--ink);border-radius:var(--r);background:var(--paper);box-shadow:var(--shadow-sm)}
+.timers .lbl{font:800 13px/1 var(--font);letter-spacing:.08em;text-transform:uppercase;background:var(--yellow);border:2px solid var(--ink);border-radius:999px;padding:7px 11px}
+.tchip{display:inline-flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;border:2px solid var(--ink);border-radius:999px;background:#FFFDF6;font-weight:700;font-size:15px;max-width:100%}
+.tchip .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;max-width:220px}
+.tchip .left{font:800 15px/1 var(--mono);font-variant-numeric:tabular-nums}
+.tchip .rp{font-size:12px;color:var(--muted)}
+.tchip button{border:0;background:var(--soft);border-radius:999px;padding:6px 10px;font-size:13px;font-weight:700}
+.tchip button:hover{background:var(--pink);color:#fff}
+.tpick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 14px;border-top:2px dashed var(--ink)}
+.trow .tpick{grid-column:1 / -1;border-top:2px dashed var(--ink);padding:10px 0 0}
+.tpick .btn{padding:8px 12px;font-size:14px;box-shadow:none}
+.tpick input[type=number]{width:80px;padding:8px 10px;border:2px solid var(--ink);border-radius:12px;font:700 15px/1 var(--mono);background:var(--paper)}
+.tpick .hint{flex:1 0 100%;margin:0;font-size:13px;color:var(--muted)}
+.alarm{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom, 0px));transform:translateX(-50%);z-index:30;width:min(460px, calc(100% - 32px));
+  display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:4px solid var(--ink);border-radius:24px;background:var(--yellow);box-shadow:8px 8px 0 var(--ink);animation:pop .25s ease both}
+.alarm h2{margin:0;font:800 26px/1.1 var(--display);letter-spacing:-.02em;overflow-wrap:anywhere}
+.alarm p{margin:0;font-weight:600}
+.alarm .btns .btn{background:var(--paper)}
+.alarm .btns .btn.primary{background:var(--ink);color:#fff}
 .due.streak{background:#FFE7D1}
 .week7{display:inline-flex;gap:4px;align-items:center;padding:4px 8px;border:2px solid var(--ink);border-radius:999px;background:var(--paper)}
 .week7 i{width:10px;height:10px;border-radius:50%;border:2px solid var(--ink);background:var(--paper)}
@@ -442,6 +463,8 @@ textarea.edit-field{min-height:220px;resize:vertical}
 
   <section class="next" id="next" aria-label="Up next" hidden></section>
 
+  <section class="timers" id="timers" aria-label="Running timers" hidden></section>
+
   <div class="notice" id="notice" hidden></div>
 
   <section class="crew quiet" id="crew" aria-label="Helpers">
@@ -489,6 +512,7 @@ textarea.edit-field{min-height:220px;resize:vertical}
   </section>
 </div>
 <div class="toast" id="toast" role="status"></div>
+<div class="alarm" id="alarm" role="alertdialog" aria-modal="false" aria-labelledby="alarmTitle" hidden></div>
 
 <script id="gid-logic">
 /* ---------- Task logic (pure, no page access) ----------
@@ -1402,6 +1426,7 @@ If pass is false, note says in one or two sentences what to fix.`;
     }
     if (!isDone && t.reminderUrl) acts.push(h("a", { class: "btn", href: t.reminderUrl, target: "_blank", rel: "noopener", text: "Open reminder" }));
     if (!isDone && !rested && !isBusy && !demo) acts.push(h("button", { class: "btn", type: "button", title: "Move it to tomorrow", text: "Tomorrow", onclick: () => snooze(t) }));
+    if (!isDone && !demo) acts.push(timerButton(t));
     if (!isBusy && !demo) acts.push(h("button", { class: "btn", type: "button", "aria-expanded": String(isEditing), text: isEditing ? "Close" : "Edit",
       onclick: () => { cardEdit = isEditing ? null : t.id; ledgerEdit = null; render(true); if (!isEditing) document.getElementById("ce-title-" + t.id)?.focus(); } }));
     return h("article", { class: "task s-" + t.status + (isOpen ? " open" : "") },
@@ -1412,11 +1437,13 @@ If pass is false, note says in one or two sentences what to fix.`;
           restingRepeatIn(t, tasks.values()) ? h("span", { class: "pill good" }, h("span", { class: "dot" }), "Done for today") : statusPill(t),
           dueChip(t),
           repeatChip(t),
+          timerChip(t),
           streakChip(t),
           filter === "repeat" ? weekDots(t) : null,
           SAVED.has(t.status) && t.minutes ? h("span", { class: "mins", text: "+" + t.minutes + " min" }) : null))),
       acts.length ? h("div", { class: "card-acts" }, acts) : null,
       isEditing ? h("div", { class: "card-edit" }, rowEditForm(t, "ce")) : null,
+      timerPick === t.id && !isDone ? timerPicker(t) : null,
       isOpen ? detail(t) : null);
   }
 
@@ -1427,6 +1454,8 @@ If pass is false, note says in one or two sentences what to fix.`;
     if (!force && ae && ae.classList && ae.classList.contains("hold")) { pendingRender = true; renderTop(); renderNext(); return; }
     pendingRender = false;
     renderTop(); renderNext(); renderFilters(); renderInbox(); renderPiles(); renderOk(); renderHelpers(); renderHistory(); renderNotion(); renderToday(); renderTemplates(); renderReview(); renderCheckin();
+    if (tasks.size) pruneTimers();
+    renderTimers();
   }
 
   /* ---------- Notion → app ---------- */
@@ -1727,6 +1756,125 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
   }
   $("tplBtn").addEventListener("click", () => { tplOpen = !tplOpen; tplArmed = null; renderTemplates(); });
 
+  /* ---------- Timers ---------- */
+  // A countdown on any open task: 15 min, 30 min, 1 hour, 2 hours or your own minutes, optionally repeating
+  // (for "drink water every hour"). When it ends the page chimes, flashes the tab title and shows a pop-up.
+  // It only rings while this page is open. Timers are kept in this browser, so a reload keeps them running.
+  const TIMER_KEY = "gid.timers";
+  let timers = [], timerPick = null, audioCtx = null, alarmQueue = [], titleFlash = 0, baseTitle = document.title;
+  try { const v = JSON.parse(localStorage.getItem(TIMER_KEY) || "[]"); if (Array.isArray(v)) timers = v.filter(x => x && x.id && x.endsAt); } catch (e) {}
+  function storeTimers() { try { localStorage.setItem(TIMER_KEY, JSON.stringify(timers)); } catch (e) {} }
+  const timerOf = id => timers.find(x => x.id === id);
+  function leftText(ms) {
+    const sec = Math.max(0, Math.ceil(ms / 1000)), hh = Math.floor(sec / 3600), mm = Math.floor(sec % 3600 / 60), ss = sec % 60;
+    return (hh ? hh + ":" + two(mm) : mm) + ":" + two(ss);
+  }
+  function unlockSound() {
+    try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === "suspended") audioCtx.resume(); } catch (e) { audioCtx = null; }
+  }
+  function chime() {
+    if (!audioCtx) return;
+    try {
+      const t0 = audioCtx.currentTime;
+      [0, 0.35, 0.7].forEach((d, i) => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        o.type = "sine"; o.frequency.value = i === 2 ? 1046.5 : 880;
+        g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(0.25, t0 + d + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.3);
+        o.connect(g).connect(audioCtx.destination); o.start(t0 + d); o.stop(t0 + d + 0.32);
+      });
+    } catch (e) {}
+  }
+  function startTimer(t, minutes, repeat) {
+    const m = Math.round(Number(minutes));
+    if (!(m >= 1 && m <= 720)) { toast("Pick between 1 minute and 12 hours."); return; }
+    unlockSound();
+    timers = timers.filter(x => x.id !== t.id).concat({ id: t.id, title: t.title || t.text, minutes: m, repeat: !!repeat, endsAt: Date.now() + m * 60000 });
+    storeTimers(); timerPick = null; render(true); renderTimers();
+    toast((repeat ? "Repeating timer: every " : "Timer set for ") + (m % 60 === 0 ? plural(m / 60, "hour") : m + " min") + ". Keep this page open to hear it.");
+  }
+  function stopTimer(id, quiet) {
+    timers = timers.filter(x => x.id !== id); storeTimers(); render(true); renderTimers();
+    if (!quiet) toast("Timer stopped.");
+  }
+  function timerChip(t) {
+    const x = timerOf(t.id);
+    return x ? h("span", { class: "due timer", "data-timer": t.id, title: x.repeat ? "Repeats every " + x.minutes + " min" : "Timer", text: "⏱ " + leftText(x.endsAt - Date.now()) + (x.repeat ? " ↻" : "") }) : null;
+  }
+  function timerButton(t) {
+    const x = timerOf(t.id);
+    return x ? h("button", { class: "btn", type: "button", text: "Stop timer", onclick: () => stopTimer(t.id) })
+      : h("button", { class: "btn", type: "button", "aria-expanded": String(timerPick === t.id), text: "Timer",
+          onclick: () => { timerPick = timerPick === t.id ? null : t.id; unlockSound(); render(true); } });
+  }
+  function timerPicker(t) {
+    const mins = h("input", { id: "tm-min-" + t.id, class: "hold", type: "number", min: "1", max: "720", step: "1", placeholder: "min", "aria-label": "Minutes" });
+    const rep = h("input", { id: "tm-rep-" + t.id, type: "checkbox", checked: !!t.repeatUntil || /water|break|stretch|posture|eyes/i.test(t.title || "") });
+    const go = m => startTimer(t, m, rep.checked);
+    mins.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); go(mins.value); } });
+    return h("div", { class: "tpick" },
+      [[15, "15 min"], [30, "30 min"], [60, "1 hour"], [120, "2 hours"]].map(([m, l]) => h("button", { class: "btn", type: "button", text: l, onclick: () => go(m) })),
+      mins, h("button", { class: "btn primary", type: "button", text: "Start", onclick: () => go(mins.value) }),
+      h("label", { class: "quick sm", for: rep.id, title: "Starts again each time it rings, until you stop it" }, rep, "Repeat"),
+      h("p", { class: "hint", text: "The app chimes and shows a pop-up when time's up. It only rings while this page is open." }));
+  }
+  function renderTimers() {
+    const el = $("timers");
+    const live = timers.filter(x => tasks.has(x.id) || !col);
+    el.hidden = !live.length;
+    if (!live.length) { el.replaceChildren(); return; }
+    el.replaceChildren(h("span", { class: "lbl", text: "Timers" }), ...live.map(x => h("span", { class: "tchip" },
+      h("span", { class: "nm", text: x.title }), h("span", { class: "left", "data-timer": x.id, text: leftText(x.endsAt - Date.now()) }),
+      x.repeat ? h("span", { class: "rp", text: "every " + (x.minutes % 60 === 0 ? plural(x.minutes / 60, "hr") : x.minutes + " min") }) : null,
+      h("button", { type: "button", "aria-label": "Stop timer for " + x.title, text: "Stop", onclick: () => stopTimer(x.id) }))));
+  }
+  function showAlarm() {
+    const el = $("alarm"), a = alarmQueue[0];
+    if (!a) { el.hidden = true; clearInterval(titleFlash); titleFlash = 0; document.title = baseTitle; return; }
+    const t = tasks.get(a.id);
+    const close = () => { alarmQueue.shift(); showAlarm(); };
+    el.replaceChildren(
+      h("h2", { id: "alarmTitle", text: "⏰ " + a.title }),
+      h("p", { text: a.missed ? "Its timer ended while the page was closed." : a.repeat ? "Time's up. It'll ring again in " + (a.minutes % 60 === 0 ? plural(a.minutes / 60, "hour") : a.minutes + " min") + "." : "Time's up." }),
+      h("div", { class: "btns" },
+        h("button", { class: "btn primary", type: "button", text: "OK", onclick: close }),
+        h("button", { class: "btn", type: "button", text: "5 more min", onclick: () => {
+          // A repeating timer keeps repeating: only this ring moves 5 minutes later.
+          const x = timerOf(a.id);
+          if (x) { x.endsAt = Date.now() + 5 * 60000; storeTimers(); render(true); renderTimers(); toast("I'll ring again in 5 minutes."); }
+          else if (t) startTimer(t, 5, false);
+          close(); } }),
+        t && t.status !== "complete" && !restingRepeatIn(t, tasks.values()) ? h("button", { class: "btn", type: "button", text: "Mark done", onclick: () => { if (a.repeat) stopTimer(a.id, true); markComplete(t); close(); } }) : null));
+    el.hidden = false;
+    el.querySelector(".btn.primary").focus({ preventScroll: true });
+    if (!titleFlash) { let on = false; titleFlash = setInterval(() => { on = !on; document.title = on ? "⏰ " + a.title : baseTitle; }, 1000); }
+  }
+  function tickTimers() {
+    if (!timers.length) return;
+    const now = Date.now();
+    let changed = false;
+    for (const x of timers.slice()) {
+      if (x.endsAt > now) continue;
+      const missed = now - x.endsAt > 5 * 60000;
+      alarmQueue.push({ id: x.id, title: x.title, repeat: x.repeat, minutes: x.minutes, missed });
+      if (x.repeat) { while (x.endsAt <= now) x.endsAt += x.minutes * 60000; }
+      else timers = timers.filter(y => y !== x);
+      changed = true;
+    }
+    if (changed) { storeTimers(); chime(); showAlarm(); render(true); renderTimers(); }
+    for (const el of document.querySelectorAll("[data-timer]")) {
+      const x = timerOf(el.getAttribute("data-timer")); if (!x) continue;
+      const txt = leftText(x.endsAt - now);
+      el.textContent = el.classList.contains("left") ? txt : "⏱ " + txt + (x.repeat ? " ↻" : "");
+    }
+  }
+  setInterval(tickTimers, 1000);
+  // A finished or deleted task's timer stops with it.
+  function pruneTimers() {
+    const before = timers.length;
+    timers = timers.filter(x => { const t = tasks.get(x.id); return !col || (t && t.status !== "complete"); });
+    if (timers.length !== before) storeTimers();
+  }
+
   /* ---------- Today: one list of what's on today, in time order ---------- */
   // Open tasks due today or earlier (or with no date), timed ones first by time, then what you've finished today.
   let view = "today", todayOpen = null, todayEdit = null;
@@ -1747,6 +1895,7 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
     const acts = [];
     if (!isDone && t.reminderUrl) acts.push(h("a", { class: "btn", href: t.reminderUrl, target: "_blank", rel: "noopener", text: "Reminder" }));
     if (!isDone && !isBusy && !demo) acts.push(h("button", { class: "btn", type: "button", title: "Move it to tomorrow", text: "Tomorrow", onclick: () => snooze(t) }));
+    if (!isDone && !demo) acts.push(timerButton(t));
     if (!isDone && !isBusy && !demo && !t.repeatOf) acts.push(h("button", { class: "btn", type: "button", "aria-expanded": String(todayEdit === t.id), text: todayEdit === t.id ? "Close" : "Edit",
       onclick: () => { todayEdit = todayEdit === t.id ? null : t.id; todayOpen = null; render(true); document.getElementById("te-title-" + t.id)?.focus(); } }));
     const meta = [
@@ -1754,7 +1903,7 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
       // "Your turn" is the normal state here, so only the states that need attention get a tag.
       isDone || ["your_turn", "done"].includes(t.status) ? null : statusPill(t),
       late && d < 0 ? h("span", { class: "due late", text: dueText(t.due) }) : null,
-      repeatChip(t), streakChip(t.repeatOf ? (all.find(x => x.id === t.repeatOf) || t) : t)
+      repeatChip(t), timerChip(t), streakChip(t.repeatOf ? (all.find(x => x.id === t.repeatOf) || t) : t)
     ];
     const doneAt = isDone ? new Date(doneTime(t)) : null;
     return h("li", { class: "trow p-" + (t.pile || "none") + (isDone ? " done" : "") },
@@ -1766,7 +1915,8 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
           onclick: () => { todayOpen = todayOpen === t.id ? null : t.id; todayEdit = null; render(true); } }),
         h("span", { class: "tmeta" }, meta)),
       acts.length ? h("div", { class: "tacts" }, acts) : null,
-      todayEdit === t.id ? h("div", { class: "tdetail" }, rowEditForm(t, "te")) : todayOpen === t.id && t.result ? h("div", { class: "tdetail" }, detail(t)) : null);
+      todayEdit === t.id ? h("div", { class: "tdetail" }, rowEditForm(t, "te")) : todayOpen === t.id && t.result ? h("div", { class: "tdetail" }, detail(t)) : null,
+      timerPick === t.id && !isDone ? timerPicker(t) : null);
   }
   function renderToday() {
     $("viewToday").setAttribute("aria-pressed", String(view === "today"));
