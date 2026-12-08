@@ -303,6 +303,7 @@ a.btn{text-decoration:none;color:var(--ink);display:inline-block}
 /* Due dates */
 .due{font:700 13px/1 var(--font);padding:6px 10px;border-radius:999px;border:2px solid var(--ink);background:var(--paper);white-space:nowrap}
 .due.soon{background:var(--yellow)}
+.due.rep{background:#E3E9FF}
 .due.late{background:var(--bad);color:#fff}
 
 /* Task options + editing */
@@ -430,6 +431,7 @@ textarea.edit-field{min-height:220px;resize:vertical}
   function applySorterDates(target, row) {
     if ((!target.due || target.dueAuto) && DATE_RE.test(String(row.due || ""))) { target.due = String(row.due); target.dueAuto = false; }
     if (!target.time && TIME_RE.test(String(row.time || ""))) target.time = String(row.time);
+    if (!target.repeatUntil && DATE_RE.test(String(row.repeat_until || "")) && (!target.due || String(row.repeat_until) > target.due)) target.repeatUntil = String(row.repeat_until);
     return target;
   }
   // Older saved tasks have no due date: they're due the day they were added.
@@ -769,11 +771,12 @@ If one entry holds several separate tasks, split it into several rows with the s
 title: a short task name starting with a verb, at most 60 characters, in the person's language.
 due: the deadline as YYYY-MM-DD if the entry gives one (work out words like "Friday" or "tomorrow" from today), otherwise "". Today is ${todayText()}.
 time: a clock time as HH:MM in 24-hour time if the entry gives one, including "at 3pm", "9:30", "after 8 pm" (20:00), "by 6pm" or "before noon" (12:00), otherwise "".
+repeat_until: if the entry says it repeats every day until a day ("daily till Friday", "every day until the 15th", "every day this week"), that last day as YYYY-MM-DD, otherwise "".
 
 Entries:
 ${JSON.stringify(entries)}
 
-Reply with only a JSON array of objects like {"entry": "<id>", "title": "...", "pile": "agent", "area": "home", "due": "", "time": ""}.`;
+Reply with only a JSON array of objects like {"entry": "<id>", "title": "...", "pile": "agent", "area": "home", "due": "", "time": "", "repeat_until": ""}.`;
     try {
       const out = await sample.json(prompt, { modelTier: "quick", cache: false, signal: ctl.signal });
       if (!Array.isArray(out)) throw { code: "invalid_json" };
@@ -1224,6 +1227,7 @@ If pass is false, note says in one or two sentences what to fix.`;
           t.area ? h("span", { class: "area", text: t.area }) : null,
           statusPill(t),
           dueChip(t),
+          repeatChip(t),
           SAVED.has(t.status) && t.minutes ? h("span", { class: "mins", text: "+" + t.minutes + " min" }) : null))),
       acts.length ? h("div", { class: "card-acts" }, acts) : null,
       isEditing ? h("div", { class: "card-edit" }, rowEditForm(t, "ce")) : null,
@@ -1318,7 +1322,7 @@ If pass is false, note says in one or two sentences what to fix.`;
   // The reminder in Calendar matches the task's day, time and name.
   const reminderSynced = t => !!t.reminderDone && t.reminderAt === t.due + " " + t.time &&
     (t.reminderTitle == null || t.reminderTitle === (t.title || t.text));
-  const needsReminder = t => !!(t.time && t.due) && t.status !== "complete" && !remPast(t) && !reminderSynced(t);
+  const needsReminder = t => t.repeatUntil ? t.status !== "complete" && seriesNeeded(t) : !!(t.time && t.due) && t.status !== "complete" && !remPast(t) && !reminderSynced(t);
   function reminderInput(t) {
     const [hh, mm] = t.time.split(":").map(Number), m = Math.min(hh * 60 + mm + 30, 23 * 60 + 59);
     const end = two(Math.floor(m / 60)) + ":" + two(m % 60);
@@ -1332,6 +1336,7 @@ If pass is false, note says in one or two sentences what to fix.`;
   }
   async function ensureReminder(t, manual) {
     t = tasks.get(t.id) || t;
+    if (t.repeatUntil) return ensureSeries(t, manual);
     if (!needsReminder(t) || remBusy.has(t.id)) {
       if (manual && t.time && t.due && remPast(t) && !reminderSynced(t)) toast("That time has already passed, so the reminder wasn't " + (t.reminderDone ? "moved." : "added."));
       return "skip";
@@ -1445,6 +1450,85 @@ If pass is false, note says in one or two sentences what to fix.`;
     x[ik] = id || ""; x[pk] = null;
     return { task: x, id, url: eventLink(p) };
   }
+  /* ---------- Repeating tasks ---------- */
+  // A task can repeat every day until a day you pick. Ticking it records that day as done (a finished
+  // copy goes to your history and Notion) and moves the task to the next day; the last day completes it.
+  // A repeating task with a time gets ONE daily repeating event in Google Calendar, so every day has a
+  // reminder without adding them one by one. Missed days are skipped: an open repeating task rolls forward to today.
+  const serBusy = new Set();
+  function addDays(day, n) { const d = new Date(day + "T00:00:00"); d.setDate(d.getDate() + n); return ymd(d); }
+  function shortDay(day) { return new Date(day + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }); }
+  const repeatsAfterToday = t => !!(t.repeatUntil && t.due && t.due < t.repeatUntil);
+  function seriesNeeded(t) { return !!(t.repeatUntil && t.time && t.due && !(t.seriesUntil >= t.repeatUntil && t.seriesTime === t.time)); }
+  // RRULE wants UNTIL in UTC: the end of the last day where the person is.
+  function untilStamp(day) { return new Date(day + "T23:59:59").toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, ""); }
+  async function ensureSeries(t, manual) {
+    if (t.status === "complete" || serBusy.has(t.id)) return "skip";
+    if (!t.time) { if (manual) toast("Add a time to get a daily reminder in Google Calendar."); return "skip"; }
+    if (!seriesNeeded(t)) return "skip";
+    // Same time as before: only add the days that aren't covered yet. A new time starts a fresh series.
+    const sameTime = t.seriesUntil && t.seriesTime === t.time;
+    let from = sameTime ? addDays(t.seriesUntil, 1) : t.due;
+    if (!sameTime && t.reminderDone && t.reminderAt === t.due + " " + t.time) from = addDays(t.due, 1);
+    if (from > t.repeatUntil) { Object.assign(t, { seriesUntil: t.repeatUntil, seriesTime: t.time }); save(t); return "skip"; }
+    if (!mcp) { if (manual) toast("Calendar reminders only work when this page is open on claude.ai."); return "skip"; }
+    serBusy.add(t.id); render();
+    try {
+      const [hh, mm] = t.time.split(":").map(Number), m = Math.min(hh * 60 + mm + 30, 23 * 60 + 59);
+      const end = two(Math.floor(m / 60)) + ":" + two(m % 60);
+      const r = await mcp.callTool("Google Calendar", "create_event", {
+        summary: t.title || t.text,
+        startTime: from + "T" + t.time + ":00", endTime: from + "T" + end + ":00",
+        description: "Daily reminder from Get It Done, until " + shortDay(t.repeatUntil) + ". You wrote: " + t.text,
+        notificationLevel: "NONE",
+        recurrenceData: ["RRULE:FREQ=DAILY;UNTIL=" + untilStamp(t.repeatUntil)],
+        overrideReminders: [{ method: "popup", minutes: 15 }, { method: "popup", minutes: 0 }]
+      });
+      const pl = (r && r.payload) || {};
+      const url = safeLink(pl.htmlLink || (pl.event && pl.event.htmlLink), /(^|\.)google\.com$/);
+      const cur = tasks.get(t.id) || t;
+      Object.assign(cur, { seriesUntil: t.repeatUntil, seriesTime: t.time, seriesUrl: url || cur.seriesUrl || "",
+        reminderUrl: url || cur.reminderUrl || "", reminderDone: true, reminderNote: "", reminderAt: from + " " + t.time });
+      serBusy.delete(t.id); save(cur);
+      if (manual) toast(sameTime ? "Daily reminders extended to " + shortDay(t.repeatUntil) + "." : "Daily reminders added to Google Calendar until " + shortDay(t.repeatUntil) + ".");
+      return "ok";
+    } catch (e) {
+      serBusy.delete(t.id); remFailed.add(t.id);
+      t.reminderNote = mcpMessage(e, "Google Calendar"); save(t);
+      if (manual) toast(t.reminderNote);
+      return (e && e.code) || "error";
+    }
+  }
+  function finishRepeatDay(t) {
+    const day = t.due, now = Date.now();
+    const copy = Object.assign({}, t, { id: uid(), num: nextNum(), status: "complete", completedAt: now, prevStatus: t.status, repeatOf: t.id, due: day });
+    for (const k of ["repeatUntil", "notionId", "notionUrl", "notionSig", "notionBody", "reminderDone", "reminderAt", "reminderUrl", "reminderNote",
+      "seriesUntil", "seriesTime", "seriesUrl", "order", "reminderEventId", "reminderPending", "reminderTitle"]) delete copy[k];
+    save(copy);
+    const today = ymd(new Date());
+    let next = addDays(day, 1);
+    if (next < today) next = today;
+    t.due = next > t.repeatUntil ? t.repeatUntil : next;
+    t.dueAuto = false;
+    save(t);
+    toast("Done for " + shortDay(day) + ". It's back on " + shortDay(t.due) + ".");
+  }
+  let rolledFor = "";
+  function rollRepeats() {
+    const today = ymd(new Date());
+    if (rolledFor === today || !col) return;
+    rolledFor = today;
+    for (const t of tasks.values()) {
+      if (!t.repeatUntil || t.status === "complete" || busy.has(t.id) || !t.due || t.due >= today || today > t.repeatUntil) continue;
+      t.due = today; save(t);
+    }
+  }
+  function repeatChip(t) {
+    if (!t.repeatUntil || t.status === "complete") return null;
+    return h("span", { class: "due rep", title: "Repeats every day. Tick it each day; it comes back the next day until " + shortDay(t.repeatUntil) + ".",
+      text: "↻ Daily until " + shortDay(t.repeatUntil) });
+  }
+
   function reminderWhen(t) {
     const d = new Date(t.due + "T00:00:00");
     return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + ", " + t.time;
@@ -1483,7 +1567,7 @@ If pass is false, note says in one or two sentences what to fix.`;
   }
 
   /* ---------- Done and still to do ---------- */
-  function markComplete(t) { if (t.status !== "complete") t.prevStatus = t.status; t.status = "complete"; t.completedAt = Date.now(); save(t); toast("Marked complete. It stays in your history."); }
+  function markComplete(t) { if (t.status !== "complete" && repeatsAfterToday(t)) return finishRepeatDay(t); if (t.status !== "complete") t.prevStatus = t.status; t.status = "complete"; t.completedAt = Date.now(); save(t); toast("Marked complete. It stays in your history."); }
   // Reopening puts a task back exactly where it was: waiting for your OK, approved, or your turn.
   function reopen(t) {
     const prev = t.prevStatus;
@@ -1501,9 +1585,12 @@ If pass is false, note says in one or two sentences what to fix.`;
     const f = {
       title: h("input", { id: id("title"), class: "edit-field hold", type: "text", maxlength: "120", value: t.title || t.text }),
       due: h("input", { id: id("due"), class: "hold", type: "date", value: t.due || "" }),
-      time: h("input", { id: id("time"), class: "hold", type: "time", value: t.time || "" })
+      time: h("input", { id: id("time"), class: "hold", type: "time", value: t.time || "" }),
+      until: h("input", { id: id("until"), class: "hold", type: "date", value: t.repeatUntil || "", min: t.due || "" })
     };
-    const opts = [h("label", { class: "opt", for: id("due") }, "Due date", f.due), h("label", { class: "opt", for: id("time") }, "Time", f.time)];
+    f.due.addEventListener("change", () => { f.until.min = f.due.value || ""; });
+    const opts = [h("label", { class: "opt", for: id("due") }, "Due date", f.due), h("label", { class: "opt", for: id("time") }, "Time", f.time),
+      h("label", { class: "opt", for: id("until"), title: "Leave empty for a one-off task" }, "Repeat daily until", f.until)];
     if (t.pile) {
       f.pile = h("select", { id: id("pile"), class: "hold" }, Object.entries(PILES).map(([k, p]) => h("option", { value: k, selected: k === t.pile, text: p.name })));
       f.area = h("select", { id: id("area"), class: "hold" }, AREAS.map(a => h("option", { value: a, selected: a === t.area, text: a[0].toUpperCase() + a.slice(1) })));
@@ -1513,7 +1600,8 @@ If pass is false, note says in one or two sentences what to fix.`;
     return h("div", { class: "row-edit" },
       h("label", { class: "opt", for: id("title") }, "Task name", f.title),
       h("div", { class: "opts" }, opts),
-      t.reminderDone ? h("p", { class: "wrote", text: "This task has a reminder in Google Calendar. A new name, day or time here moves that same reminder." }) : null,
+      h("p", { class: "wrote", text: "To repeat a task, pick the last day in \"Repeat daily until\". Each day you tick it, it comes back the next day. With a time, it gets a daily reminder in Google Calendar." }),
+      t.reminderDone && !t.repeatUntil ? h("p", { class: "wrote", text: "This task has a reminder in Google Calendar. A new name, day or time here moves that same reminder." }) : null,
       h("div", { class: "btns" },
         h("button", { class: "btn primary", type: "button", text: "Save changes", onclick: () => saveRowEdit(t, f) }),
         h("button", { class: "btn", type: "button", text: "Cancel", onclick: () => { ledgerEdit = null; cardEdit = null; render(true); } })));
@@ -1522,7 +1610,12 @@ If pass is false, note says in one or two sentences what to fix.`;
     const title = f.title.value.trim().slice(0, 120);
     if (title) t.title = title;
     const due = DATE_RE.test(f.due.value) ? f.due.value : "", time = TIME_RE.test(f.time.value) ? f.time.value : "";
-    const whenChanged = due !== (t.due || "") || time !== (t.time || "");
+    let until = DATE_RE.test(f.until.value) ? f.until.value : "";
+    if (until && due && until <= due) { if (until < due) { toast("Pick a repeat day after the due date."); return; } until = ""; }
+    if (until && !due) { toast("Set a due date to start the repeat from."); return; }
+    const oldUntil = t.repeatUntil || "", repeatChanged = until !== oldUntil, hadSeries = !!t.seriesUntil;
+    t.repeatUntil = until || null;
+    const whenChanged = due !== (t.due || "") || time !== (t.time || "") || repeatChanged;
     if (due !== (t.due || "")) t.dueAuto = false;
     t.due = due; t.time = time;
     if (f.pile && PILES[f.pile.value] && f.pile.value !== t.pile) {
@@ -1531,7 +1624,13 @@ If pass is false, note says in one or two sentences what to fix.`;
     }
     if (f.area && AREAS.includes(f.area.value)) t.area = f.area.value;
     ledgerEdit = null; cardEdit = null; remFailed.delete(t.id); save(t); render(true);
-    if (needsReminder(t) && (whenChanged || t.reminderDone)) ensureReminder(t, true);
+    if (repeatChanged && !until && hadSeries) toast("Saved. It no longer repeats here. Delete the remaining daily events in Google Calendar.");
+    else if (until && hadSeries && until < (t.seriesUntil || "")) toast("Saved. Google Calendar still has reminders until " + shortDay(t.seriesUntil) + ", so delete the extra days there.");
+    else if (until && hadSeries && t.seriesTime && t.seriesTime !== time) { ensureReminder(t, true); setTimeout(() => toast("The daily reminder at " + t.seriesTime + " is still in Google Calendar. Delete it there."), 3600); }
+    else if (until && t.status !== "complete" && !time) toast("Saved. It repeats daily until " + shortDay(until) + ". Add a time to get daily reminders.");
+    else if (until && t.status !== "complete" && seriesNeeded(t)) ensureReminder(t, true);
+    else if (until) toast("Saved your changes.");
+    else if (needsReminder(t) && (whenChanged || t.reminderDone)) ensureReminder(t, true);
     else if (whenChanged && t.reminderDone && !(t.time && t.due)) toast("Saved. The reminder stays in Google Calendar. Delete it there if you don't need it.");
     else toast("Saved your changes.");
   }
@@ -1607,7 +1706,7 @@ If pass is false, note says in one or two sentences what to fix.`;
       // they're due today or later, or were finished today. Older finished tasks stay in What you got done.
       const inArea = pileSorted(key).filter(t => filter === "all" || t.area === filter);
       const todayStart = periodStart("day").getTime();
-      const current = t => t.status !== "complete" || (dueDays(t.due) ?? -1) >= 0 || doneTime(t) >= todayStart || t.id === open;
+      const current = t => (t.repeatOf && t.id !== open) ? false : t.status !== "complete" || (dueDays(t.due) ?? -1) >= 0 || doneTime(t) >= todayStart || t.id === open;
       const list = inArea.filter(current), older = inArea.length - list.length;
       const openCount = list.filter(t => t.status !== "complete").length;
       return h("section", { class: "pile", "data-pile": key },
@@ -1792,7 +1891,7 @@ If pass is false, note says in one or two sentences what to fix.`;
   renderGreeting(""); render();
   // Keep Up next current as the clock moves past a task's time.
   // Every minute: refresh Up next; when the day changes, refresh the date, greeting and every list.
-  setInterval(() => { if (ymd(new Date()) !== dayKey) { renderGreeting(); render(); } else { renderGreeting(); renderTop(); renderNext(); } }, 60000);
+  setInterval(() => { if (ymd(new Date()) !== dayKey) { rollRepeats(); renderGreeting(); render(); } else { renderGreeting(); renderTop(); renderNext(); } }, 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { renderGreeting(); render(); } });
   (async () => {
     const C = window.claude;
@@ -1821,6 +1920,7 @@ If pass is false, note says in one or two sentences what to fix.`;
         }
         render();
         // Once the saved tasks are in, copy anything new or changed to Notion.
+        if (!snap.metadata.fromCache) rollRepeats();
         if (notionCfg && !notionPrimed && !snap.metadata.fromCache) { notionPrimed = true; for (const id of tasks.keys()) notionQueue(id, 2500); }
       }, () => { clearTimeout(slow); notice("Your saved tasks can't be loaded right now. New tasks won't be kept."); col = null; });
     } else {

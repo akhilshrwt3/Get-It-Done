@@ -189,3 +189,14 @@ test("nHash changes when the text changes", () => {
   assert.equal(L.nHash("abc"), L.nHash("abc"));
   assert.notEqual(L.nHash("abc"), L.nHash("abd"));
 });
+
+test("applySorterDates picks up a daily repeat's last day", () => {
+  const t = L.applySorterDates({ due: "2026-12-08", dueAuto: true }, { due: "", time: "20:30", repeat_until: "2026-12-11" });
+  assert.equal(t.repeatUntil, "2026-12-11");
+  assert.equal(t.time, "20:30");
+});
+
+test("applySorterDates ignores a repeat day that isn't after the due day", () => {
+  assert.equal(L.applySorterDates({ due: "2026-12-08" }, { repeat_until: "2026-12-08" }).repeatUntil, undefined);
+  assert.equal(L.applySorterDates({ due: "2026-12-08" }, { repeat_until: "nope" }).repeatUntil, undefined);
+});
