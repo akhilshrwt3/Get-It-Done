@@ -921,6 +921,7 @@ textarea.edit-field{min-height:220px;resize:vertical}
     tasks.delete(t.id); render();
     if (!col) return;
     nQueue.delete(t.id);
+    if (!t.repeatOf) deleteTaskEvents(t);
     if (notionCfg && mcp && t.notionId) mcp.callTool("Notion", "notion-update-page", { page_id: t.notionId, command: "update_properties",
       properties: { "Status": "Deleted in app", "Done": "__NO__" } }).catch(() => {});
     const prev = writes.get(t.id) || Promise.resolve();
@@ -1287,7 +1288,7 @@ If pass is false, note says in one or two sentences what to fix.`;
       const v = dueIn.value; t.due = DATE_RE.test(v) ? v : ""; t.dueAuto = false; save(t); render(true);
       remFailed.delete(t.id);
       if (t.due && t.time) ensureReminder(t, true);
-      else if (t.reminderDone) toast("The reminder stays in Google Calendar. Delete it there if you don't need it.");
+      else if (t.reminderDone) { if (t.repeatUntil) ensureSeries(t, true); else clearReminder(t, true); }
       else toast(t.due ? dueText(t.due) + "." : "Due date cleared.");
     });
     dueIn.addEventListener("blur", () => { if (pendingRender) render(); });
@@ -1295,7 +1296,7 @@ If pass is false, note says in one or two sentences what to fix.`;
     timeIn.addEventListener("change", () => {
       const v = timeIn.value; t.time = TIME_RE.test(v) ? v : ""; remFailed.delete(t.id); save(t); render(true);
       if (t.time && t.due) ensureReminder(t, true);
-      else if (t.reminderDone) toast("The reminder stays in Google Calendar. Delete it there if you don't need it.");
+      else if (t.reminderDone) { if (t.repeatUntil) ensureSeries(t, true); else clearReminder(t, true); }
       else if (t.time) toast("Add a due date too, then the reminder goes into Google Calendar.");
     });
     timeIn.addEventListener("blur", () => { if (pendingRender) render(); });
@@ -2191,6 +2192,60 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
     x[ik] = id || ""; x[pk] = null;
     return { task: x, id, url: eventLink(p) };
   }
+  /* ---------- Removing a task's Calendar reminders ---------- */
+  // Only events the app made for the task: its one-off reminder and its repeating reminder (one or more parts,
+  // since pushing the end day out adds a part). Approved appointments are never deleted.
+  function seriesPartsOf(t) {
+    const parts = Array.isArray(t.seriesParts) ? t.seriesParts.filter(p => p && p.id) : [];
+    const legacy = idFromLink(t.seriesUrl);
+    if (legacy && !parts.some(p => p.id === legacy)) parts.push({ id: legacy });
+    return parts;
+  }
+  function oneOffReminderId(t) {
+    if (t.reminderEventId) return t.reminderEventId;
+    if (!t.reminderDone || !t.reminderUrl) return "";
+    const id = idFromLink(t.reminderUrl);
+    return id && !seriesPartsOf(t).some(p => p.id === id) ? id : "";
+  }
+  async function deleteEvent(id) {
+    try { await mcp.callTool("Google Calendar", "delete_event", { eventId: id, notificationLevel: "NONE" }); return true; }
+    catch (e) {
+      // Already gone (deleted by hand in Calendar) counts as done.
+      if (e && (e.code === "not_found" || /not.?found|404|deleted/i.test(String(e.message || "")))) return true;
+      throw e;
+    }
+  }
+  const clearReminderFields = t => Object.assign(t, { reminderDone: false, reminderUrl: "", reminderAt: "", reminderEventId: "", reminderTitle: null, reminderPending: null, reminderNote: "" });
+  const clearSeriesFields = t => Object.assign(t, { seriesParts: [], seriesUrl: "", seriesUntil: "", seriesTime: "", seriesDays: "" });
+  // Deletes the task's repeating reminder; its reminder fields go too when they pointed at it.
+  async function dropSeries(t) {
+    const parts = seriesPartsOf(t);
+    for (const p of parts) await deleteEvent(p.id);
+    const cur = tasks.get(t.id) || t;
+    const pointed = !cur.reminderEventId || parts.some(p => p.id === idFromLink(cur.reminderUrl));
+    clearSeriesFields(cur); if (pointed) clearReminderFields(cur);
+    return cur;
+  }
+  async function clearReminder(t, manual) {
+    const id = oneOffReminderId(t);
+    if (!id) return;
+    if (!mcp) { if (manual) toast("Saved. Open this page on claude.ai to remove its Calendar reminder too."); return; }
+    try {
+      await deleteEvent(id);
+      const cur = tasks.get(t.id) || t; clearReminderFields(cur); save(cur);
+      if (manual) toast("Saved. Its reminder was removed from Google Calendar.");
+    } catch (e) { if (manual) toast("Saved, but " + mcpMessage(e, "Google Calendar").replace(/^Google Calendar /, "Google Calendar ")); }
+  }
+  // When a task is deleted, the reminders the app made for it go with it.
+  async function deleteTaskEvents(t) {
+    if (!mcp || demo) return;
+    const ids = [oneOffReminderId(t), ...seriesPartsOf(t).map(p => p.id)].filter(Boolean);
+    if (!ids.length) return;
+    let ok = 0;
+    for (const id of [...new Set(ids)]) { try { if (await deleteEvent(id)) ok++; } catch (e) {} }
+    toast(ok === ids.length ? "Its reminder was removed from Google Calendar too." : "Some of its Calendar reminders couldn't be removed. Delete them in Google Calendar.");
+  }
+
   /* ---------- Repeating tasks ---------- */
   // A task can repeat every day until a day you pick. Ticking it records that day as done (a finished
   // copy goes to your history and Notion) and moves the task to the next day; the last day completes it.
@@ -2202,22 +2257,35 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
   const repeatsAfterToday = t => !!(t.repeatUntil && t.due && nextRepeatDay(dayPlus(t.due, 1), t.repeatDays, t.repeatUntil));
   const daysKey = days => (cleanDays(days) || []).join(",");
   const sameSeriesRule = t => t.seriesTime === t.time && (t.seriesDays || "") === daysKey(t.repeatDays);
-  function seriesNeeded(t) { return !!(t.repeatUntil && t.time && t.due && !(t.seriesUntil >= t.repeatUntil && sameSeriesRule(t))); }
+  function seriesNeeded(t) { return !!(t.repeatUntil && t.time && t.due && !(t.seriesUntil === t.repeatUntil && sameSeriesRule(t))); }
   // RRULE wants UNTIL in UTC: the end of the last day where the person is.
   function untilStamp(day) { return new Date(day + "T23:59:59").toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, ""); }
   async function ensureSeries(t, manual) {
     if (t.status === "complete" || serBusy.has(t.id)) return "skip";
-    if (!t.time) { if (manual) toast("Add a time to get a daily reminder in Google Calendar."); return "skip"; }
+    if (!t.time) {
+      if (seriesPartsOf(t).length && mcp) { try { save(await dropSeries(t)); } catch (e) {} }
+      if (manual) toast("Add a time to get a repeating reminder in Google Calendar.");
+      return "skip";
+    }
     if (!seriesNeeded(t)) return "skip";
-    // Same time as before: only add the days that aren't covered yet. A new time starts a fresh series.
-    const sameTime = t.seriesUntil && sameSeriesRule(t);
-    let from = sameTime ? addDays(t.seriesUntil, 1) : t.due;
-    if (!sameTime && t.reminderDone && t.reminderAt === t.due + " " + t.time) from = addDays(t.due, 1);
-    from = nextRepeatDay(from, t.repeatDays, t.repeatUntil);
-    if (!from) { Object.assign(t, { seriesUntil: t.repeatUntil, seriesTime: t.time, seriesDays: daysKey(t.repeatDays) }); save(t); return "skip"; }
     if (!mcp) { if (manual) toast("Calendar reminders only work when this page is open on claude.ai."); return "skip"; }
     serBusy.add(t.id); render();
     try {
+      // Pushing the end day out only adds the missing days. Anything else (a new time, new days, an earlier end)
+      // replaces the old repeating reminder with one correct one, so there's never a second set.
+      const parts = seriesPartsOf(t);
+      const extend = parts.length > 0 && sameSeriesRule(t) && t.seriesUntil && t.repeatUntil > t.seriesUntil;
+      let from;
+      if (extend) from = addDays(t.seriesUntil, 1);
+      else {
+        if (parts.length) t = await dropSeries(t);
+        const single = oneOffReminderId(t);
+        if (single) { await deleteEvent(single); clearReminderFields(t); }
+        from = t.due;
+      }
+      from = nextRepeatDay(from, t.repeatDays, t.repeatUntil);
+      const cur0 = tasks.get(t.id) || t;
+      if (!from) { Object.assign(cur0, { seriesUntil: t.repeatUntil, seriesTime: t.time, seriesDays: daysKey(t.repeatDays) }); serBusy.delete(t.id); save(cur0); return "skip"; }
       const [hh, mm] = t.time.split(":").map(Number), m = Math.min(hh * 60 + mm + 30, 23 * 60 + 59);
       const end = two(Math.floor(m / 60)) + ":" + two(m % 60);
       const r = await mcp.callTool("Google Calendar", "create_event", {
@@ -2229,17 +2297,18 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
         overrideReminders: [{ method: "popup", minutes: 15 }, { method: "popup", minutes: 0 }]
       });
       const pl = (r && r.payload) || {};
-      const url = safeLink(pl.htmlLink || (pl.event && pl.event.htmlLink), /(^|\.)google\.com$/);
+      const url = eventLink(pl), id = eventIdOf(pl);
       const cur = tasks.get(t.id) || t;
-      Object.assign(cur, { seriesUntil: t.repeatUntil, seriesTime: t.time, seriesDays: daysKey(t.repeatDays), seriesUrl: url || cur.seriesUrl || "",
-        reminderUrl: url || cur.reminderUrl || "", reminderDone: true, reminderNote: "", reminderAt: from + " " + t.time });
+      Object.assign(cur, { seriesParts: [...(extend ? parts : []), { id, from }], seriesUntil: t.repeatUntil, seriesTime: t.time, seriesDays: daysKey(t.repeatDays),
+        seriesUrl: url || "", reminderUrl: url || cur.reminderUrl || "", reminderEventId: "", reminderDone: true, reminderNote: "", reminderAt: from + " " + t.time });
       serBusy.delete(t.id); save(cur);
-      if (manual) toast(sameTime ? "Reminders extended to " + shortDay(t.repeatUntil) + "." : repeatLabel(t.repeatDays) + " reminders added to Google Calendar until " + shortDay(t.repeatUntil) + ".");
+      if (manual) toast(extend ? "Reminders extended to " + shortDay(t.repeatUntil) + "." : parts.length ? "Repeating reminder updated in Google Calendar." : repeatLabel(t.repeatDays) + " reminders added to Google Calendar until " + shortDay(t.repeatUntil) + ".");
       return "ok";
     } catch (e) {
       serBusy.delete(t.id); remFailed.add(t.id);
-      t.reminderNote = mcpMessage(e, "Google Calendar"); save(t);
-      if (manual) toast(t.reminderNote);
+      const cur = tasks.get(t.id) || t;
+      cur.reminderNote = mcpMessage(e, "Google Calendar"); save(cur);
+      if (manual) toast(cur.reminderNote);
       return (e && e.code) || "error";
     }
   }
@@ -2434,17 +2503,19 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
     }
     if (f.area && AREAS.includes(f.area.value)) t.area = f.area.value;
     ledgerEdit = null; cardEdit = null; todayEdit = null; remFailed.delete(t.id); save(t); render(true);
-    if (repeatChanged && !until && hadSeries) toast("Saved. It no longer repeats here. Delete the remaining daily events in Google Calendar.");
-    else if (until && hadSeries && until < (t.seriesUntil || "")) toast("Saved. Google Calendar still has reminders until " + shortDay(t.seriesUntil) + ", so delete the extra days there.");
-    else if (until && hadSeries && ((t.seriesTime && t.seriesTime !== time) || oldSeriesDays !== daysKey(t.repeatDays))) {
-      const oldTime = t.seriesTime; ensureReminder(t, true);
-      setTimeout(() => toast("The earlier repeating reminder" + (oldTime ? " at " + oldTime : "") + " is still in Google Calendar. Delete it there."), 3600);
+    if (until && t.status !== "complete" && !time) {
+      if (hadSeries) ensureSeries(t, false);
+      toast("Saved. It repeats " + repeatLabel(t.repeatDays).toLowerCase() + " until " + shortDay(until) + ". Add a time to get reminders.");
     }
-    else if (until && t.status !== "complete" && !time) toast("Saved. It repeats daily until " + shortDay(until) + ". Add a time to get daily reminders.");
     else if (until && t.status !== "complete" && seriesNeeded(t)) ensureReminder(t, true);
     else if (until) toast("Saved your changes.");
+    else if (hadSeries && mcp) {
+      // It stopped repeating: its repeating reminder goes, and a one-off reminder takes over if it has a time.
+      dropSeries(t).then(cur => { save(cur); if (needsReminder(cur)) ensureReminder(cur, true); else toast("Saved. It no longer repeats, and its repeating reminder was removed."); })
+        .catch(e => toast("Saved, but " + mcpMessage(e, "Google Calendar")));
+    }
     else if (needsReminder(t) && (whenChanged || t.reminderDone)) ensureReminder(t, true);
-    else if (whenChanged && t.reminderDone && !(t.time && t.due)) toast("Saved. The reminder stays in Google Calendar. Delete it there if you don't need it.");
+    else if (t.reminderDone && !(t.time && t.due)) clearReminder(t, true);
     else toast("Saved your changes.");
   }
   function renderTop() {
