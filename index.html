@@ -61,6 +61,17 @@ body{background-color:var(--sky);color:var(--ink);font:17px/1.5 var(--font);-web
 .tpl-item{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border:2px solid var(--ink);border-radius:14px;background:#FFFDF6}
 .tpl-item .nm{font-weight:800;font-size:17px}
 .tpl-item .what{font-size:14px;color:var(--muted);flex:1 1 260px;min-width:0;overflow-wrap:anywhere}
+.tpl-item.editing{flex-direction:column;align-items:stretch;justify-content:flex-start}
+.tpe-head,.tpe-row{display:grid;grid-template-columns:minmax(0,1fr) 130px 180px 156px 42px;gap:8px;align-items:center}
+.tpe-head{font:700 12px/1 var(--font);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.tpe-row input[type=text],.tpe-row input[type=time],.tpe-row select{min-width:0;width:100%;padding:9px 10px;border:2px solid var(--ink);border-radius:12px;font:600 15px/1.2 var(--font);background:var(--paper);color:var(--ink)}
+.quick.sm{font-size:13px;padding:6px 10px;white-space:nowrap}
+.btn.x{padding:7px 11px;font-size:14px;box-shadow:none}
+@media (max-width:700px){
+  .tpe-head{display:none}
+  .tpe-row{grid-template-columns:minmax(0,1fr) 110px;padding-bottom:10px;border-bottom:2px dashed var(--ink)}
+  .tpe-row input[type=text]{grid-column:1 / -1}
+}
 .tpl-save{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .tpl-save input{flex:1 1 180px;min-width:0;padding:10px 12px;border:2px solid var(--ink);border-radius:12px;font:600 16px/1.2 var(--font);background:var(--paper)}
 .adder-foot{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
@@ -1616,19 +1627,70 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
     }
     return out.slice(0, 40);
   }
+  // A template item: { title, text, time, area, pile, remind }. remind (default on) = "Just remind me":
+  // the task goes straight onto your list. Off = the helpers work on it when you press Get it Done.
+  const remindOf = it => it.remind !== false;
   function addTemplate(tp, day) {
     const all = [...tasks.values()];
     const have = new Set(all.filter(t => t.status !== "complete" && t.due === day).map(t => (t.title || "").toLowerCase()));
-    let added = 0;
+    let added = 0, forHelpers = 0;
     for (const it of tp.items) {
-      if (have.has(it.title.toLowerCase())) continue;
-      const t = newTask(it.text || it.title);
-      Object.assign(t, { title: it.title, pile: PILES[it.pile] ? it.pile : "me", area: AREAS.includes(it.area) ? it.area : "home", status: "your_turn",
-        due: day, dueAuto: false, time: TIME_RE.test(it.time || "") ? it.time : "", quick: true, finishedAt: Date.now(), yourPart: "From your \"" + tp.name + "\" template." });
+      if (!it.title || have.has(it.title.toLowerCase())) continue;
+      const t = newTask(it.text || it.title), remind = remindOf(it);
+      Object.assign(t, { title: it.title, pile: PILES[it.pile] ? it.pile : "me", area: AREAS.includes(it.area) ? it.area : "home",
+        due: day, dueAuto: false, time: TIME_RE.test(it.time || "") ? it.time : "" });
+      if (remind) Object.assign(t, { status: "your_turn", quick: true, finishedAt: Date.now(), yourPart: "From your \"" + tp.name + "\" template." });
+      else { t.status = "queued"; forHelpers++; }
       save(t); added++;
     }
-    toast(added ? plural(added, "task") + " added for " + shortDay(day) + "." : "Those tasks are already on " + shortDay(day) + ".");
+    toast(!added ? "Those tasks are already on " + shortDay(day) + "."
+      : plural(added, "task") + " added for " + shortDay(day) + "." + (forHelpers ? " Press Get it Done for the helpers to work on " + (forHelpers === 1 ? "1 of them." : forHelpers + " of them.") : ""));
     if (added) syncReminders();
+  }
+  // Editing a template: rename it, change each task's name, time, pile and "Just remind me", add or remove tasks.
+  let tplEdit = null, tplDraft = null;
+  function startTplEdit(tp) { tplEdit = tp.id; tplArmed = null; tplDraft = { name: tp.name, items: tp.items.map(it => ({ ...it, remind: remindOf(it), key: uid() })) }; renderTemplates(); }
+  function tplEditor(tp) {
+    const d = tplDraft;
+    const nameIn = h("input", { id: "tpe-name", class: "hold", type: "text", maxlength: "40", value: d.name, "aria-label": "Template name" });
+    nameIn.addEventListener("input", () => { d.name = nameIn.value; });
+    const rows = d.items.map((it, i) => {
+      const k = it.key;
+      const title = h("input", { id: "tpe-t-" + k, class: "hold", type: "text", maxlength: "120", value: it.title, placeholder: "Task", "aria-label": "Task " + (i + 1) });
+      title.addEventListener("input", () => { it.title = title.value; it.text = title.value; });
+      const time = h("input", { id: "tpe-h-" + k, class: "hold", type: "time", value: it.time || "", "aria-label": "Time for task " + (i + 1) });
+      time.addEventListener("change", () => { it.time = TIME_RE.test(time.value) ? time.value : ""; });
+      const pile = h("select", { id: "tpe-p-" + k, class: "hold", "aria-label": "Pile for task " + (i + 1) },
+        Object.entries(PILES).map(([v, pl]) => h("option", { value: v, selected: v === (it.pile || "me"), text: pl.name })));
+      pile.addEventListener("change", () => { it.pile = pile.value; });
+      const rem = h("input", { id: "tpe-r-" + k, type: "checkbox", class: "hold", checked: it.remind });
+      rem.addEventListener("change", () => { it.remind = rem.checked; });
+      return h("div", { class: "tpe-row" }, title, time, pile,
+        h("label", { class: "quick sm", for: rem.id, title: "On: straight onto your list. Off: the helpers work on it." }, rem, "Just remind me"),
+        h("button", { class: "btn x", type: "button", "aria-label": "Remove " + (it.title || "this task"), text: "✕",
+          onclick: () => { d.items.splice(i, 1); renderTemplates(); } }));
+    });
+    const allRemind = d.items.length && d.items.every(it => it.remind);
+    return h("div", { class: "tpl-item editing" },
+      h("label", { class: "opt", for: "tpe-name" }, "Template name", nameIn),
+      h("div", { class: "tpe-head", "aria-hidden": "true" }, h("span", { text: "Task" }), h("span", { text: "Time" }), h("span", { text: "Pile" }), h("span", { text: "" }), h("span", { text: "" })),
+      ...(rows.length ? rows : [h("p", { class: "wrote", text: "No tasks yet. Add one below." })]),
+      h("div", { class: "btns" },
+        h("button", { class: "btn", type: "button", text: "+ Add a task", onclick: () => {
+          d.items.push({ title: "", text: "", time: "", area: "home", pile: "me", remind: true, key: uid() }); renderTemplates();
+          document.getElementById("tpe-t-" + d.items[d.items.length - 1].key)?.focus(); } }),
+        d.items.length ? h("button", { class: "btn", type: "button", text: allRemind ? "Let the helpers do all" : "Just remind me for all",
+          onclick: () => { d.items.forEach(it => { it.remind = !allRemind; }); renderTemplates(); } }) : null),
+      h("div", { class: "btns" },
+        h("button", { class: "btn primary", type: "button", text: "Save template", onclick: () => {
+          const items = d.items.map(({ key, ...it }) => ({ ...it, title: String(it.title || "").trim().slice(0, 120), text: String(it.text || it.title || "").trim().slice(0, 400) }))
+            .filter(it => it.title);
+          if (!items.length) { toast("Add at least one task, or delete the template."); return; }
+          const nm = String(d.name || "").trim().slice(0, 40) || tp.name;
+          saveTemplates(templates.map(x => x.id === tp.id ? { ...x, name: nm, items, edited: Date.now() } : x));
+          tplEdit = null; tplDraft = null; renderTemplates(); toast("Saved \"" + nm + "\".");
+        } }),
+        h("button", { class: "btn", type: "button", text: "Cancel", onclick: () => { tplEdit = null; tplDraft = null; renderTemplates(); } })));
   }
   function renderTemplates() {
     const btn = $("tplBtn"), panel = $("tplPanel");
@@ -1637,25 +1699,29 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
     panel.hidden = !tplOpen || btn.hidden;
     if (panel.hidden) return;
     const today = ymd(new Date()), tomorrow = dayPlus(today, 1);
-    const rows = templates.map(tp => h("div", { class: "tpl-item" },
+    const rows = templates.map(tp => tplEdit === tp.id && tplDraft ? tplEditor(tp) : h("div", { class: "tpl-item" },
       h("span", { class: "nm", text: tp.name }),
-      h("span", { class: "what", text: plural(tp.items.length, "task") + ": " + tp.items.map(i => i.title + (i.time ? " " + i.time : "")).join(", ") }),
+      h("span", { class: "what", text: plural(tp.items.length, "task") + ": " + tp.items.map(i => i.title + (i.time ? " " + i.time : "") + (remindOf(i) ? "" : " (helpers)")).join(", ") }),
       h("span", { class: "btns" },
         h("button", { class: "btn primary", type: "button", text: "Add for today", onclick: () => addTemplate(tp, today) }),
         h("button", { class: "btn", type: "button", text: "Add for tomorrow", onclick: () => addTemplate(tp, tomorrow) }),
+        h("button", { class: "btn", type: "button", text: "Edit", onclick: () => startTplEdit(tp) }),
         h("button", { class: "btn warn" + (tplArmed === tp.id ? " armed" : ""), type: "button", text: tplArmed === tp.id ? "Delete it?" : "Delete",
           onclick: () => { if (tplArmed !== tp.id) { tplArmed = tp.id; renderTemplates(); return; } tplArmed = null; saveTemplates(templates.filter(x => x.id !== tp.id)); toast("Template deleted."); } }))));
     const name = h("input", { id: "tplName", type: "text", maxlength: "40", placeholder: "Name, like \"Work day\"", "aria-label": "Template name" });
     const items = todaysItems();
+    const remindAll = h("input", { id: "tplRemind", type: "checkbox", checked: true });
     panel.replaceChildren(
       h("h3", { text: "Day templates" }),
       ...(rows.length ? rows : [h("p", { class: "wrote", text: "No templates yet. Save today's list below, then add it again on any day in one tap." })]),
       h("div", { class: "tpl-save" }, name,
+        h("label", { class: "quick sm", for: "tplRemind", title: "On: the tasks go straight onto your list. Off: the helpers work on them. You can change each task later with Edit." }, remindAll, "Just remind me"),
         h("button", { class: "btn", type: "button", disabled: !items.length, title: items.length ? items.map(i => i.title).join(", ") : "Nothing on today to save",
           text: "Save today's " + plural(items.length, "task") + " as a template",
           onclick: () => {
             const nm = name.value.trim().slice(0, 40) || "My day";
-            saveTemplates([...templates.filter(x => x.name.toLowerCase() !== nm.toLowerCase()), { id: uid(), name: nm, items, created: Date.now() }].slice(-20));
+            const its = items.map(it => ({ ...it, remind: remindAll.checked }));
+            saveTemplates([...templates.filter(x => x.name.toLowerCase() !== nm.toLowerCase()), { id: uid(), name: nm, items: its, created: Date.now() }].slice(-20));
             toast("Saved \"" + nm + "\" with " + plural(items.length, "task") + ".");
           } })));
   }

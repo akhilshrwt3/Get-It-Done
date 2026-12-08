@@ -29,7 +29,7 @@ The three piles:
 - **Today view.** The app opens on one list of what's on today, timed tasks first in time order, with what you've finished below and a progress bar. **All piles** switches to the three piles.
 - **Paste a whole list.** Each line becomes its own task.
 - **Just remind me.** Tick it before adding, and simple tasks like "drink water" skip the Doer and Checker: they're sorted, dated and timed, then go straight onto your list with a reminder.
-- **Day templates.** Save today's tasks as a named template, then add the whole set for today or tomorrow in one tap. Their reminders are set up too.
+- **Day templates.** Save today's tasks as a named template, then add the whole set for today or tomorrow in one tap. Their reminders are set up too. **Edit** a template to rename it, change each task's name, time and pile, or add and remove tasks. Each task has its own **Just remind me** switch: on, it goes straight onto your list; off, the helpers work on it when you press Get it Done.
 - **Tomorrow.** Every open task has a Tomorrow button that moves it to the next day (a repeating task skips to its next repeat day).
 - **Dictate.** Press the mic next to Add and speak your tasks. Say "next task" to start a new one. It uses Claude's own speech-to-text, in Chrome and the Claude desktop app.
 - **Due dates.** Every task is due the day you add it, unless you write a deadline. Overdue tasks get a red tag.
