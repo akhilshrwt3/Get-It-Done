@@ -50,6 +50,11 @@ body{background-color:var(--sky);color:var(--ink);font:17px/1.5 var(--font);-web
 .review .rv-li{margin:0;padding-left:18px;position:relative}
 .review .rv-li::before{content:"";position:absolute;left:4px;top:.65em;width:6px;height:6px;border-radius:50%;background:var(--ink)}
 .review .when{font-size:14px;color:var(--muted)}
+.ckpanel{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 14px;border:3px solid var(--ink);border-radius:18px;background:var(--paper);box-shadow:var(--shadow-sm);max-width:100%}
+.ckpanel label{display:inline-flex;align-items:center;gap:8px;font-weight:700}
+.ckpanel input[type=time]{padding:9px 10px;border:2px solid var(--ink);border-radius:12px;font:700 16px/1 var(--mono);background:var(--paper)}
+.ckpanel .hint{flex:1 0 100%;margin:0;font-size:13px;color:var(--muted)}
+.ckpanel .btn{padding:9px 14px;font-size:15px;box-shadow:none}
 .adder-tools{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 .quick{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:700;padding:7px 12px;border:2px solid var(--ink);border-radius:999px;background:var(--paper);cursor:pointer}
 .quick:has(input:checked){background:var(--ink);color:#fff}
@@ -432,10 +437,10 @@ textarea.edit-field{min-height:220px;resize:vertical}
     <div class="hero-top">
       <span class="date" id="date">Today</span>
       <a class="nchip" id="notionLink" target="_blank" rel="noopener" hidden></a>
-      <a class="nchip" id="checkinLink" target="_blank" rel="noopener" hidden></a>
-      <button class="nchip" id="checkinBtn" type="button" hidden title="A daily 9 pm Calendar reminder listing what's still open today">Add 9 pm check-in</button>
+      <button class="nchip" id="checkinChip" type="button" aria-expanded="false" aria-controls="ckPanel" hidden></button>
       <button class="nchip" id="notionBtn" type="button" hidden></button>
     </div>
+    <div class="ckpanel" id="ckPanel" hidden></div>
     <h1><span id="hello">Hello</span><span id="nameWrap" hidden>, <mark id="name"></mark></span>.</h1>
     <p class="sub" aria-live="polite"><span id="weekDone">0 done</span> this week, about <b id="weekMin">0 min</b> back in your pocket <span class="est" title="The helpers' own estimate. You can change it on any task.">EST.</span></p>
   </header>
@@ -1536,17 +1541,40 @@ If pass is false, note says in one or two sentences what to fix.`;
     settings = Object.assign({}, settings, patch);
     if (col) col.doc("_settings").set(settings).catch(() => {});
   }
-  async function addCheckin() {
+  let ckOpen = false;
+  const ckTime = () => (settings.checkin && TIME_RE.test(settings.checkin.time || "")) ? settings.checkin.time : "21:00";
+  const plus15 = hhmm => { const [a, b] = hhmm.split(":").map(Number), m = Math.min(a * 60 + b + 15, 23 * 60 + 59); return two(Math.floor(m / 60)) + ":" + two(m % 60); };
+  const ckLabel = hhmm => { const [a, b] = hhmm.split(":").map(Number); return ((a % 12) || 12) + (b ? ":" + two(b) : "") + (a < 12 ? " am" : " pm"); };
+  async function addCheckin(time) {
     if (!mcp || !col || ckBusy) return;
+    if (!TIME_RE.test(time || "")) { toast("Pick a time for the check-in."); return; }
     ckBusy = true; renderCheckin();
     try {
       const today = ymd(new Date()), note = checkinNote();
       const r = await mcp.callTool("Google Calendar", "create_event", { summary: "Get It Done: what's left today",
-        startTime: today + "T21:00:00", endTime: today + "T21:15:00", description: note, notificationLevel: "NONE",
+        startTime: today + "T" + time + ":00", endTime: today + "T" + plus15(time) + ":00", description: note, notificationLevel: "NONE",
         recurrenceData: ["RRULE:FREQ=DAILY"], overrideReminders: [{ method: "popup", minutes: 0 }] });
       const pl = (r && r.payload) || {};
-      saveSettings({ checkin: { eventId: eventIdOf(pl), url: eventLink(pl), note: noteCore(note), at: Date.now() } });
-      toast("Added a daily 9 pm check-in to Google Calendar.");
+      saveSettings({ checkin: { eventId: eventIdOf(pl), url: eventLink(pl), note: noteCore(note), at: Date.now(), time, startDay: today } });
+      ckOpen = false;
+      toast("Added a daily " + ckLabel(time) + " check-in to Google Calendar.");
+    } catch (e) { toast(mcpMessage(e, "Google Calendar")); }
+    finally { ckBusy = false; renderCheckin(); }
+  }
+  // A new time moves the same daily event (every day from when it started), so no second check-in appears.
+  async function setCheckinTime(time) {
+    const ck = settings.checkin;
+    if (!ck || !mcp || ckBusy) return;
+    if (!TIME_RE.test(time || "")) { toast("Pick a time for the check-in."); return; }
+    if (time === ckTime()) { ckOpen = false; renderCheckin(); return; }
+    if (!ck.eventId) { toast("This check-in can't be moved from here. Change its time in Google Calendar."); return; }
+    ckBusy = true; renderCheckin();
+    try {
+      const day = DATE_RE.test(ck.startDay || "") ? ck.startDay : ymd(new Date(ck.at || Date.now()));
+      await mcp.callTool("Google Calendar", "update_event", { eventId: ck.eventId, startTime: day + "T" + time + ":00", endTime: day + "T" + plus15(time) + ":00", notificationLevel: "NONE" });
+      saveSettings({ checkin: Object.assign({}, ck, { time, startDay: day }) });
+      ckOpen = false;
+      toast("Check-in moved to " + ckLabel(time) + " every day.");
     } catch (e) { toast(mcpMessage(e, "Google Calendar")); }
     finally { ckBusy = false; renderCheckin(); }
   }
@@ -1563,18 +1591,31 @@ If pass is false, note says in one or two sentences what to fix.`;
     finally { ckBusy = false; }
   }
   function renderCheckin() {
-    const link = $("checkinLink"), btn = $("checkinBtn"), ck = settings.checkin;
+    const chip = $("checkinChip"), panel = $("ckPanel"), ck = settings.checkin;
     const can = !!(mcp && col && !demo);
-    btn.hidden = !can || !!ck; btn.disabled = ckBusy; btn.textContent = ckBusy ? "Adding check-in…" : "Add 9 pm check-in";
-    btn.onclick = addCheckin;
-    link.hidden = !can || !ck;
-    if (ck) {
-      link.replaceChildren(h("i", { class: "ndot" }), "9 pm check-in · on");
-      link.title = "Opens the daily check-in in Google Calendar. Its note lists what's still open today.";
-      const u = safeLink(ck.url, /(^|\.)google\.com$/); if (u) link.href = u; else link.removeAttribute("href");
-      clearTimeout(ckTimer); ckTimer = setTimeout(refreshCheckin, 20000);
+    chip.hidden = !can;
+    panel.hidden = !can || !ckOpen;
+    if (!can) return;
+    chip.setAttribute("aria-expanded", String(ckOpen));
+    chip.disabled = ckBusy;
+    chip.title = ck ? "Daily check-in in Google Calendar. Its note lists what's still open today. Click to change the time." : "A daily Calendar reminder listing what's still open today";
+    chip.replaceChildren(...(ck ? [h("i", { class: "ndot" }), "Check-in · " + ckLabel(ckTime())] : [ckBusy ? "Adding check-in…" : "Add daily check-in"]));
+    chip.onclick = () => { ckOpen = !ckOpen; renderCheckin(); if (ckOpen) $("ckTime")?.focus(); };
+    if (ckOpen && !panel.contains(document.activeElement)) {
+      const t = h("input", { id: "ckTime", type: "time", value: ckTime(), "aria-label": "Check-in time" });
+      const go = () => (ck ? setCheckinTime(t.value) : addCheckin(t.value));
+      t.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); go(); } });
+      const u = ck ? safeLink(ck.url, /(^|\.)google\.com$/) : "";
+      panel.replaceChildren(
+        h("label", { for: "ckTime" }, "Every day at", t),
+        h("button", { class: "btn primary", type: "button", disabled: ckBusy, text: ckBusy ? "Saving…" : ck ? "Save time" : "Add check-in", onclick: go }),
+        u ? h("a", { class: "btn", href: u, target: "_blank", rel: "noopener", text: "Open in Calendar" }) : null,
+        h("button", { class: "btn", type: "button", text: "Cancel", onclick: () => { ckOpen = false; renderCheckin(); } }),
+        h("p", { class: "hint", text: ck ? "Moves your existing daily check-in in Google Calendar to the new time." : "Adds one daily event to Google Calendar. Its note lists what's still open today and updates while this app is open." }));
     }
+    if (ck) { clearTimeout(ckTimer); ckTimer = setTimeout(refreshCheckin, 20000); }
   }
+
 
   /* ---------- Weekly review ---------- */
   // Claude reads the last 7 days (what you finished, which routines held, what kept slipping) and writes a
