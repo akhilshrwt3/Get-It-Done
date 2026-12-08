@@ -213,3 +213,46 @@ test("a repeating task ticked today rests until its next day", () => {
   const { all } = L.historySets(list, L.periodStart("day", now).getTime(), now.getTime());
   assert.deepEqual(all.map(t => t.id).sort(), ["c1", "w"], "today's history has the finished day once, not tomorrow's copy");
 });
+
+test("repeat days: parsing, labels and the Calendar rule", () => {
+  assert.equal(L.parseRepeatDays("weekdays").join(), "1,2,3,4,5");
+  assert.equal(L.parseRepeatDays("mon, wed,fri").join(), "1,3,5");
+  assert.equal(L.parseRepeatDays("daily"), null);
+  assert.equal(L.parseRepeatDays(""), null);
+  assert.equal(L.repeatLabel([1, 2, 3, 4, 5]), "Weekdays");
+  assert.equal(L.repeatLabel([0, 6]), "Weekends");
+  assert.equal(L.repeatLabel([1, 3]), "Mon, Wed");
+  assert.equal(L.repeatLabel(null), "Daily");
+  assert.equal(L.rruleFor([1, 2, 3, 4, 5], "20261211T182959Z"), "RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;UNTIL=20261211T182959Z");
+  assert.equal(L.rruleFor(null, "X"), "RRULE:FREQ=DAILY;UNTIL=X");
+});
+
+test("nextRepeatDay skips days the task doesn't repeat on", () => {
+  // 2026-12-11 is a Friday
+  assert.equal(L.nextRepeatDay("2026-12-12", [1, 2, 3, 4, 5], "2026-12-31"), "2026-12-14", "Saturday → Monday");
+  assert.equal(L.nextRepeatDay("2026-12-12", [1, 2, 3, 4, 5], "2026-12-13"), null, "no weekday left before the end");
+  assert.equal(L.nextRepeatDay("2026-12-12", null, "2026-12-31"), "2026-12-12");
+});
+
+test("repeatStreak counts scheduled days in a row and doesn't break on an open today", () => {
+  const now = at(2026, 12, 11, 12, 0); // Friday
+  const p = { id: "p", created: at(2026, 12, 1, 9, 0).getTime(), repeatDays: [1, 2, 3, 4, 5] };
+  const c = due => ({ repeatOf: "p", status: "complete", due });
+  const list = [p, c("2026-12-07"), c("2026-12-08"), c("2026-12-09"), c("2026-12-10")]; // Mon–Thu
+  const r = L.repeatStreak(p, list, now);
+  assert.equal(r.streak, 4);
+  assert.deepEqual(r.last7.map(x => x.state), ["off", "off", "done", "done", "done", "done", "today"]);
+  assert.equal(L.repeatStreak(p, [p, c("2026-12-07"), c("2026-12-09"), c("2026-12-10")], now).streak, 2, "Tuesday missed");
+});
+
+test("notionFields reads a row back in local time", () => {
+  const f = L.notionFields({ "Task": "Go to bed", "Done": "__NO__", "date:Due:start": "2026-12-08T17:00:00.000Z", "date:Due:is_datetime": 1, "Pile": "Only I can do it", "Life area": "Health" });
+  const local = new Date("2026-12-08T17:00:00.000Z");
+  assert.equal(f.due, L.ymd(local));
+  assert.equal(f.time, L.two(local.getHours()) + ":" + L.two(local.getMinutes()));
+  assert.equal(f.pile, "me");
+  assert.equal(f.area, "health");
+  assert.equal(f.done, false);
+  const g = L.notionFields({ "Task": "x", "Done": "__YES__", "date:Due:start": "2026-12-09", "date:Due:is_datetime": 0 });
+  assert.equal(g.due, "2026-12-09"); assert.equal(g.time, ""); assert.equal(g.done, true);
+});

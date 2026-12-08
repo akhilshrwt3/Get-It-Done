@@ -41,6 +41,28 @@ body{background-color:var(--sky);color:var(--ink);font:17px/1.5 var(--font);-web
 .tag-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .tag .x{border:0;background:var(--soft);border-radius:50%;width:26px;height:26px;font-size:18px;line-height:1;display:grid;place-items:center;flex:none}
 .tag .x:hover{background:var(--pink);color:#fff}
+.review{display:flex;flex-direction:column;gap:12px;padding:18px 20px;border:3px solid var(--ink);border-radius:20px;background:var(--paper);box-shadow:var(--shadow-sm)}
+.review-hd{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.review-hd h3{margin:0;font:800 22px/1.1 var(--display)}
+.review .body{display:flex;flex-direction:column;gap:4px;font:16px/1.55 var(--font);overflow-wrap:anywhere;max-width:72ch}
+.review .rv-h{margin:10px 0 2px;font:800 15px/1.2 var(--font);letter-spacing:.06em;text-transform:uppercase}
+.review .rv-h:first-child{margin-top:0}
+.review .rv-li{margin:0;padding-left:18px;position:relative}
+.review .rv-li::before{content:"";position:absolute;left:4px;top:.65em;width:6px;height:6px;border-radius:50%;background:var(--ink)}
+.review .when{font-size:14px;color:var(--muted)}
+.adder-tools{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.quick{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:700;padding:7px 12px;border:2px solid var(--ink);border-radius:999px;background:var(--paper);cursor:pointer}
+.quick:has(input:checked){background:var(--ink);color:#fff}
+.quick input{margin:0;width:16px;height:16px;accent-color:var(--blue)}
+.linkbtn{all:unset;cursor:pointer;font-size:15px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.linkbtn:focus-visible{outline:4px solid var(--blue);outline-offset:3px;border-radius:6px}
+.tpl{display:flex;flex-direction:column;gap:12px;padding:16px;border:3px dashed var(--ink);border-radius:20px;background:var(--paper)}
+.tpl h3{margin:0;font:800 20px/1.1 var(--display)}
+.tpl-item{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 14px;border:2px solid var(--ink);border-radius:14px;background:#FFFDF6}
+.tpl-item .nm{font-weight:800;font-size:17px}
+.tpl-item .what{font-size:14px;color:var(--muted);flex:1 1 260px;min-width:0;overflow-wrap:anywhere}
+.tpl-save{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tpl-save input{flex:1 1 180px;min-width:0;padding:10px 12px;border:2px solid var(--ink);border-radius:12px;font:600 16px/1.2 var(--font);background:var(--paper)}
 .adder-foot{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
 .status{margin:0;display:flex;align-items:center;gap:10px;font-size:17px;font-weight:700;min-width:0}
 .status .dot{width:10px;height:10px;background:var(--ink);border:0}
@@ -305,6 +327,50 @@ a.btn{text-decoration:none;color:var(--ink);display:inline-block}
 .due{font:700 13px/1 var(--font);padding:6px 10px;border-radius:999px;border:2px solid var(--ink);background:var(--paper);white-space:nowrap}
 .due.soon{background:var(--yellow)}
 .due.rep{background:#E3E9FF}
+.due.streak{background:#FFE7D1}
+.week7{display:inline-flex;gap:4px;align-items:center;padding:4px 8px;border:2px solid var(--ink);border-radius:999px;background:var(--paper)}
+.week7 i{width:10px;height:10px;border-radius:50%;border:2px solid var(--ink);background:var(--paper)}
+.week7 i.done{background:var(--good)}
+.week7 i.missed{background:var(--bad)}
+.week7 i.today{background:var(--yellow)}
+.week7 i.off{opacity:.25}
+/* View switch + Today list */
+.views{display:flex;gap:10px;flex-wrap:wrap}
+.todayv{display:flex;flex-direction:column;gap:16px;background:var(--cream);border:4px solid var(--ink);border-radius:28px;padding:24px 26px;box-shadow:8px 8px 0 var(--ink)}
+.today-hd{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap}
+.today-hd h2{margin:4px 0 0;font:800 clamp(30px,4vw,46px)/1 var(--display);letter-spacing:-.04em}
+.today-count{font:700 15px/1.3 var(--font);display:flex;flex-direction:column;gap:8px;align-items:flex-end;min-width:180px}
+.today-count .meter{width:100%}
+.tlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.trow{display:grid;grid-template-columns:auto 76px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 14px;border:3px solid var(--ink);border-radius:18px;background:var(--paper);box-shadow:var(--shadow-sm)}
+.trow.p-agent{border-left:12px solid var(--yellow)} .trow.p-together{border-left:12px solid var(--mint)} .trow.p-me{border-left:12px solid var(--pink)}
+.trow.done{opacity:.6;box-shadow:none}
+.trow.done .ttl{text-decoration:line-through}
+.trow .tm{font:800 18px/1 var(--mono);font-variant-numeric:tabular-nums}
+.trow .tm.any{font:700 13px/1.2 var(--font);color:var(--muted)}
+.trow .tm.late{color:var(--bad)}
+.trow .tmain{min-width:0;display:flex;flex-direction:column;gap:6px}
+.trow .ttl{all:unset;cursor:pointer;font:700 18px/1.3 var(--font);overflow-wrap:anywhere}
+.trow .ttl:focus-visible{outline:4px solid var(--blue);outline-offset:3px;border-radius:8px}
+.trow .tmeta{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.trow .tacts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.trow .tacts .btn{padding:7px 12px;font-size:14px;box-shadow:none}
+.trow .tdetail{grid-column:1 / -1}
+.trow .tdetail .detail{border:2px solid var(--ink);border-radius:14px}
+.tsep{margin:6px 0 0;font:800 12px/1 var(--font);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+@media (max-width:700px){
+  .todayv{padding:18px 14px}
+  .trow{grid-template-columns:auto minmax(0,1fr);gap:10px}
+  .trow .tm{grid-column:2;grid-row:1;font-size:15px}
+  .trow .tmain{grid-column:2}
+  .trow .tacts{grid-column:1 / -1;justify-content:flex-start}
+  .trow > .tick{grid-row:1 / span 2}
+  .today-count{align-items:flex-start;width:100%}
+}
+.daypick{display:flex;flex-wrap:wrap;gap:6px}
+.dayopt{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;border:2px solid var(--ink);border-radius:999px;background:var(--paper);font-size:14px;font-weight:700;cursor:pointer}
+.dayopt:has(input:checked){background:var(--ink);color:#fff}
+.dayopt input{margin:0;accent-color:var(--blue)}
 .due.late{background:var(--bad);color:#fff}
 
 /* Task options + editing */
@@ -334,6 +400,8 @@ textarea.edit-field{min-height:220px;resize:vertical}
     <div class="hero-top">
       <span class="date" id="date">Today</span>
       <a class="nchip" id="notionLink" target="_blank" rel="noopener" hidden></a>
+      <a class="nchip" id="checkinLink" target="_blank" rel="noopener" hidden></a>
+      <button class="nchip" id="checkinBtn" type="button" hidden title="A daily 9 pm Calendar reminder listing what's still open today">Add 9 pm check-in</button>
       <button class="nchip" id="notionBtn" type="button" hidden></button>
     </div>
     <h1><span id="hello">Hello</span><span id="nameWrap" hidden>, <mark id="name"></mark></span>.</h1>
@@ -345,6 +413,12 @@ textarea.edit-field{min-height:220px;resize:vertical}
     <textarea id="chatInput" rows="2" placeholder="Add anything: a bill, a birthday, a call to make. Paste a whole list and each line becomes a task."></textarea>
     <p class="partial" id="partial" aria-live="polite" hidden></p>
     <div class="list" id="inbox" hidden></div>
+    <div class="adder-tools">
+      <label class="quick" for="quickToggle" title="Skip the Doer and Checker: the task just goes on your list, with a reminder if it has a time">
+        <input type="checkbox" id="quickToggle"> Just remind me</label>
+      <button class="linkbtn" id="tplBtn" type="button" aria-expanded="false" aria-controls="tplPanel" hidden>Day templates</button>
+    </div>
+    <div class="tpl" id="tplPanel" hidden></div>
     <div class="adder-foot">
       <p class="status" id="status" aria-live="polite"><span class="dot"></span><span id="statusText">Nothing on the list yet.</span></p>
       <div class="adder-btns">
@@ -365,7 +439,14 @@ textarea.edit-field{min-height:220px;resize:vertical}
     <div class="helper" id="h-checker"><div class="ring">C</div><div><div class="hd"><h3>Checker</h3><span class="state">Idle</span></div><p class="role">Double-checks the Doer's work</p><p class="now">Nothing to check yet</p></div></div>
   </section>
 
-  <div class="main">
+  <div class="views" role="group" aria-label="How to show your tasks">
+    <button class="chip" id="viewToday" type="button" aria-pressed="true">Today</button>
+    <button class="chip" id="viewPiles" type="button" aria-pressed="false">All piles</button>
+  </div>
+
+  <section class="todayv" id="todayView" aria-label="Today"></section>
+
+  <div class="main" id="mainPiles">
     <section class="board" aria-label="Your tasks">
       <div class="filters" id="filters" role="group" aria-label="Filter by life area"></div>
       <div class="piles" id="piles"></div>
@@ -389,6 +470,7 @@ textarea.edit-field{min-height:220px;resize:vertical}
       </div>
       <div class="periods" id="periods" role="group" aria-label="Pick a time range"></div>
     </div>
+    <div class="review" id="review" hidden></div>
     <div class="tiles" id="histTiles"></div>
     <div class="legend" aria-hidden="true"><span><i class="sw all"></i>All tasks</span><span><i class="sw fin"></i>Completed</span></div>
     <div class="chart" id="histChart" aria-hidden="true"></div>
@@ -433,6 +515,7 @@ textarea.edit-field{min-height:220px;resize:vertical}
     if ((!target.due || target.dueAuto) && DATE_RE.test(String(row.due || ""))) { target.due = String(row.due); target.dueAuto = false; }
     if (!target.time && TIME_RE.test(String(row.time || ""))) target.time = String(row.time);
     if (!target.repeatUntil && DATE_RE.test(String(row.repeat_until || "")) && (!target.due || String(row.repeat_until) > target.due)) target.repeatUntil = String(row.repeat_until);
+    if (target.repeatUntil && !target.repeatDays) { const days = parseRepeatDays(row.repeat_days); if (days) target.repeatDays = days; }
     return target;
   }
   // Older saved tasks have no due date: they're due the day they were added.
@@ -525,15 +608,86 @@ textarea.edit-field{min-height:220px;resize:vertical}
   function nHash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + "." + s.length; }
   const N_SCHEMA = `CREATE TABLE ("Task" TITLE, "Done" CHECKBOX, "Status" SELECT('New':gray, 'Sorted':gray, 'Doer working':blue, 'Checking':blue, 'Done by agent':green, 'Your turn':pink, 'Needs your OK':orange, 'Approved':yellow, 'Needs a look':red, 'Complete':green, 'Deleted in app':gray), "Pile" SELECT('Agent does it':yellow, 'We do it together':green, 'Only I can do it':pink), "Life area" SELECT('Work':blue, 'Home':brown, 'Family':purple, 'Money':green, 'Health':red), "Due" DATE, "Completed on" DATE, "Minutes saved" NUMBER, "You wrote" RICH_TEXT, "Your part" RICH_TEXT, "Calendar reminder" URL, "Gmail draft" URL, "Task no" NUMBER, "App ID" RICH_TEXT COMMENT 'Used by Get It Done to keep this row in sync. Please leave it as it is.')`;
 
+  /* Repeats: which weekdays a task repeats on (0 = Sunday … 6 = Saturday; empty or missing = every day). */
+  const WEEKDAYS = [1, 2, 3, 4, 5], WEEKENDS = [0, 6];
+  const DAY_CODES = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"];
+  const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  function dayPlus(day, n) { const d = new Date(day + "T00:00:00"); d.setDate(d.getDate() + n); return ymd(d); }
+  function cleanDays(days) {
+    const out = [...new Set((Array.isArray(days) ? days : []).map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 6))].sort((a, b) => a - b);
+    return out.length && out.length < 7 ? out : null;
+  }
+  // What the Sorter may say: "", "daily", "weekdays", "weekends" or day names like "mon,wed,fri".
+  function parseRepeatDays(v) {
+    const s = String(v || "").toLowerCase().trim();
+    if (!s || s === "daily" || s === "every day") return null;
+    if (s === "weekdays") return WEEKDAYS.slice();
+    if (s === "weekends") return WEEKENDS.slice();
+    return cleanDays(s.split(/[\s,]+/).map(w => DAY_SHORT.findIndex(d => w.startsWith(d.toLowerCase()))));
+  }
+  const repeatsOn = (day, days) => { const d = cleanDays(days); return !d || d.includes(new Date(day + "T00:00:00").getDay()); };
+  // The first day on or after `from` that the task repeats on, up to `until`; null when there is none.
+  function nextRepeatDay(from, days, until) {
+    for (let i = 0; i < 7; i++) { const d = dayPlus(from, i); if (until && d > until) return null; if (repeatsOn(d, days)) return d; }
+    return null;
+  }
+  function repeatLabel(days) {
+    const d = cleanDays(days);
+    if (!d) return "Daily";
+    if (d.join() === WEEKDAYS.join()) return "Weekdays";
+    if (d.join() === WEEKENDS.join()) return "Weekends";
+    return d.map(n => DAY_SHORT[n]).join(", ");
+  }
+  function rruleFor(days, untilStamp) {
+    const d = cleanDays(days);
+    return (d ? "RRULE:FREQ=WEEKLY;BYDAY=" + d.map(n => DAY_CODES[n]).join(",") : "RRULE:FREQ=DAILY") + (untilStamp ? ";UNTIL=" + untilStamp : "");
+  }
+  // Streak: scheduled days in a row, up to today, that have a finished day saved. Today counts once it's
+  // done, and doesn't break the streak while it's still open. `last7` is oldest → today: done, missed, today or off.
+  function repeatStreak(parent, list, now = new Date()) {
+    const done = new Set([...list].filter(c => c.repeatOf === parent.id && c.status === "complete" && c.due).map(c => c.due));
+    const today = ymd(now), first = parent.created ? ymd(new Date(parent.created)) : today;
+    let streak = 0;
+    for (let d = today, i = 0; i < 400 && d >= first; d = dayPlus(d, -1), i++) {
+      if (!repeatsOn(d, parent.repeatDays)) continue;
+      if (done.has(d)) streak++;
+      else if (d === today) continue;
+      else break;
+    }
+    const last7 = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = dayPlus(today, -i);
+      last7.push({ day: d, state: d < first || !repeatsOn(d, parent.repeatDays) ? "off" : done.has(d) ? "done" : d === today ? "today" : "missed" });
+    }
+    return { streak, last7 };
+  }
+  // Notion → app: a row as the app's own fields, in local time, so it can be compared with what was sent.
+  const N_PILE_BACK = { "Agent does it": "agent", "We do it together": "together", "Only I can do it": "me" };
+  function notionFields(row) {
+    if (!row) return null;
+    const start = row["date:Due:start"], timed = Number(row["date:Due:is_datetime"]) === 1;
+    let due = "", time = "";
+    if (start) {
+      if (timed) { const d = new Date(start); if (!isNaN(d)) { due = ymd(d); time = two(d.getHours()) + ":" + two(d.getMinutes()); } }
+      else due = String(start).slice(0, 10);
+    }
+    const area = String(row["Life area"] || "").toLowerCase();
+    return { title: String(row["Task"] || "").trim(), done: row["Done"] === "__YES__" || row["Done"] === true, due, time,
+      pile: N_PILE_BACK[row["Pile"]] || "", area };
+  }
+  const sameNotion = (a, b) => !!a && !!b && a.title === b.title && a.done === b.done && a.due === b.due && a.time === b.time && a.pile === b.pile && a.area === b.area;
+
   root.GidLogic = { two, ymd, DATE_RE, TIME_RE, dueDays, dueText, splitLines, applySorterDates, withDefaultDue,
     NEXT_RANK, nextKey, pickNext, doneTime, periodStart, dayOf, historySets, restingRepeat,
+    dayPlus, cleanDays, parseRepeatDays, repeatsOn, nextRepeatDay, repeatLabel, rruleFor, repeatStreak, notionFields, sameNotion,
     N_SCHEMA, notionProps, notionBody, nHash };
 })(typeof window !== "undefined" ? window : globalThis);
 </script>
 <script>
 (() => {
   const { two, ymd, DATE_RE, TIME_RE, dueDays, dueText, splitLines, applySorterDates, withDefaultDue,
-    doneTime, periodStart, dayOf, historySets, restingRepeat: restingRepeatIn, N_SCHEMA, notionProps, notionBody, nHash } = window.GidLogic;
+    doneTime, periodStart, dayOf, historySets, restingRepeat: restingRepeatIn,
+    dayPlus, cleanDays, parseRepeatDays, repeatsOn, nextRepeatDay, repeatLabel, rruleFor, repeatStreak, notionFields, sameNotion, N_SCHEMA, notionProps, notionBody, nHash } = window.GidLogic;
   const AREAS = ["work", "home", "family", "money", "health"];
   const PILES = {
     agent:    { name: "Agent does it",   hint: "Finished for you, start to end" },
@@ -745,7 +899,8 @@ textarea.edit-field{min-height:220px;resize:vertical}
     const lines = splitLines(raw);
     if (!lines.length) return;
     statusMsg = "";
-    for (const line of lines) save(newTask(line.slice(0, 400)));
+    const quick = $("quickToggle").checked;
+    for (const line of lines) { const t = newTask(line.slice(0, 400)); if (quick) t.quick = true; save(t); }
   }
 
   /* ---------- Helpers (live cards) ---------- */
@@ -781,12 +936,13 @@ If one entry holds several separate tasks, split it into several rows with the s
 title: a short task name starting with a verb, at most 60 characters, in the person's language.
 due: the deadline as YYYY-MM-DD if the entry gives one (work out words like "Friday" or "tomorrow" from today), otherwise "". Today is ${todayText()}.
 time: a clock time as HH:MM in 24-hour time if the entry gives one, including "at 3pm", "9:30", "after 8 pm" (20:00), "by 6pm" or "before noon" (12:00), otherwise "".
-repeat_until: if the entry says it repeats every day until a day ("daily till Friday", "every day until the 15th", "every day this week"), that last day as YYYY-MM-DD, otherwise "".
+repeat_until: if the entry says it repeats until a day ("daily till Friday", "every weekday until the 15th", "every day this week"), that last day as YYYY-MM-DD, otherwise "".
+repeat_days: with repeat_until, which days: "" for every day, "weekdays", "weekends", or day names like "mon,wed,fri".
 
 Entries:
 ${JSON.stringify(entries)}
 
-Reply with only a JSON array of objects like {"entry": "<id>", "title": "...", "pile": "agent", "area": "home", "due": "", "time": "", "repeat_until": ""}.`;
+Reply with only a JSON array of objects like {"entry": "<id>", "title": "...", "pile": "agent", "area": "home", "due": "", "time": "", "repeat_until": "", "repeat_days": ""}.`;
     try {
       const out = await sample.json(prompt, { modelTier: "quick", cache: false, signal: ctl.signal });
       if (!Array.isArray(out)) throw { code: "invalid_json" };
@@ -1017,6 +1173,12 @@ If pass is false, note says in one or two sentences what to fix.`;
         inbox.forEach(t => tried.add(t.id));
         if (inbox.length) await runSorter(inbox);
         await syncReminders();
+        // "Just remind me" tasks skip the Doer and Checker: sorted, dated and timed, then straight onto your list.
+        for (const t of [...tasks.values()].filter(t => t.status === "queued" && t.quick)) {
+          Object.assign(t, { pile: "me", status: "your_turn", finishedAt: Date.now(), yourPart: t.yourPart || "Just a reminder." });
+          save(t); tally.ok = (tally.ok || 0) + 1;
+        }
+        if (inbox.some(t => t.quick)) await syncReminders();
         const queue = [...tasks.values()].filter(t => t.status === "queued").sort((a, b) => a.num - b.num);
         if (!queue.length && !inbox.length) break;
         const res = await pool(queue, 2, processTask);
@@ -1228,6 +1390,7 @@ If pass is false, note says in one or two sentences what to fix.`;
         h("button", { id: "mvd-" + t.id, class: "btn mv", type: "button", disabled: !canDown, "aria-label": "Move down: " + (t.title || t.text), text: "↓", onclick: () => move(t, 1) })));
     }
     if (!isDone && t.reminderUrl) acts.push(h("a", { class: "btn", href: t.reminderUrl, target: "_blank", rel: "noopener", text: "Open reminder" }));
+    if (!isDone && !rested && !isBusy && !demo) acts.push(h("button", { class: "btn", type: "button", title: "Move it to tomorrow", text: "Tomorrow", onclick: () => snooze(t) }));
     if (!isBusy && !demo) acts.push(h("button", { class: "btn", type: "button", "aria-expanded": String(isEditing), text: isEditing ? "Close" : "Edit",
       onclick: () => { cardEdit = isEditing ? null : t.id; ledgerEdit = null; render(true); if (!isEditing) document.getElementById("ce-title-" + t.id)?.focus(); } }));
     return h("article", { class: "task s-" + t.status + (isOpen ? " open" : "") },
@@ -1238,6 +1401,8 @@ If pass is false, note says in one or two sentences what to fix.`;
           restingRepeatIn(t, tasks.values()) ? h("span", { class: "pill good" }, h("span", { class: "dot" }), "Done for today") : statusPill(t),
           dueChip(t),
           repeatChip(t),
+          streakChip(t),
+          filter === "repeat" ? weekDots(t) : null,
           SAVED.has(t.status) && t.minutes ? h("span", { class: "mins", text: "+" + t.minutes + " min" }) : null))),
       acts.length ? h("div", { class: "card-acts" }, acts) : null,
       isEditing ? h("div", { class: "card-edit" }, rowEditForm(t, "ce")) : null,
@@ -1250,7 +1415,316 @@ If pass is false, note says in one or two sentences what to fix.`;
     const ae = document.activeElement;
     if (!force && ae && ae.classList && ae.classList.contains("hold")) { pendingRender = true; renderTop(); renderNext(); return; }
     pendingRender = false;
-    renderTop(); renderNext(); renderFilters(); renderInbox(); renderPiles(); renderOk(); renderHelpers(); renderHistory(); renderNotion();
+    renderTop(); renderNext(); renderFilters(); renderInbox(); renderPiles(); renderOk(); renderHelpers(); renderHistory(); renderNotion(); renderToday(); renderTemplates(); renderReview(); renderCheckin();
+  }
+
+  /* ---------- Notion → app ---------- */
+  // Every few minutes (and when you come back to the page) the app reads your Notion rows back. A change made
+  // in Notion to a task's name, Done box, due day or time, pile or life area is copied into the app, unless the
+  // app has its own unsent change to that task (the app's wins). A new row added in Notion becomes a new task.
+  let nPulling = false, nLastPull = 0;
+  function pageIdFromUrl(u) {
+    const m = String(u || "").match(/([0-9a-f]{32})(?:[?#/]|$)/); if (!m) return "";
+    const x = m[1]; return x.slice(0, 8) + "-" + x.slice(8, 12) + "-" + x.slice(12, 16) + "-" + x.slice(16, 20) + "-" + x.slice(20);
+  }
+  async function notionPull(force) {
+    if (!notionCfg || !mcp || !col || nPulling || demo) return;
+    if (!force && Date.now() - nLastPull < 120000) return;
+    nPulling = true;
+    try {
+      const r = await mcp.callTool("Notion", "notion-query-data-sources", { data: { mode: "rows", data_source_url: "collection://" + notionCfg.ds, limit: 100,
+        filter_properties: ["Task", "Done", "Due", "Pile", "Life area", "App ID"],
+        filter: { type: "group", operator: "or", filters: [
+          { type: "property", property: "Done", propertyType: "checkbox", operator: "checkbox_is", value: { type: "exact", value: false } },
+          { type: "property", property: "App ID", propertyType: "text", operator: "is_empty" },
+          { type: "property", property: "Due", propertyType: "date", operator: "date_is_on_or_after", value: { type: "relative", value: "one_week_ago" } }] } } });
+      const { obj } = nParse(r);
+      const rows = (obj && (obj.results || obj.rows)) || [];
+      let changed = 0, added = 0;
+      for (const row of rows) { const k = applyNotionRow(row); if (k === "changed") changed++; else if (k === "added") added++; }
+      if (added) toast(plural(added, "task") + " added from Notion. Press Get it Done to sort " + (added === 1 ? "it." : "them."));
+      else if (changed) toast(plural(changed, "change") + " from Notion applied.");
+    } catch (e) { /* Reading back is a bonus: the copy to Notion keeps working without it. */ }
+    finally { nPulling = false; nLastPull = Date.now(); }
+  }
+  function applyNotionRow(row) {
+    const f = notionFields(row);
+    if (!f || !f.title) return "";
+    const appId = String(row["App ID"] || "").trim(), pid = pageIdFromUrl(row.url);
+    let t = appId ? tasks.get(appId) : null;
+    if (!t && pid) t = [...tasks.values()].find(x => x.notionId === pid) || null;
+    if (!t) {
+      if (appId || !pid || f.done) return "";
+      const n = newTask(f.title);
+      Object.assign(n, { notionId: pid, notionUrl: nSafe(String(row.url || "").split("?")[0]), due: f.due || ymd(new Date()), time: f.time, dueAuto: false,
+        area: AREAS.includes(f.area) ? f.area : null, pile: PILES[f.pile] ? f.pile : null, status: PILES[f.pile] ? "queued" : "inbox" });
+      save(n); return "added";
+    }
+    if (busy.has(t.id) || !t.notionSig) return "";
+    let sent = null;
+    try { sent = notionFields(JSON.parse(t.notionSig)); } catch (e) { return ""; }
+    if (!sent || sameNotion(f, sent)) return "";
+    if (!sameNotion(notionFields(notionProps(t)), sent)) return "";
+    if (f.title !== sent.title) t.title = f.title.slice(0, 200);
+    const whenChanged = f.due !== sent.due || f.time !== sent.time;
+    if (whenChanged) { t.due = f.due; t.time = f.time; t.dueAuto = false; }
+    if (f.pile !== sent.pile && PILES[f.pile]) { t.pile = f.pile; t.order = null; }
+    if (f.area !== sent.area && AREAS.includes(f.area)) t.area = f.area;
+    if (f.done !== sent.done) { if (f.done) markComplete(t); else if (t.status === "complete") reopen(t); else save(t); }
+    else save(t);
+    if (whenChanged && needsReminder(t)) ensureReminder(t);
+    return "changed";
+  }
+
+  /* ---------- Evening check-in ---------- */
+  // One daily 9 pm event in Google Calendar. Its note lists what's still open today and is refreshed while the
+  // app is open, so the 9 pm pop-up shows what's left. Kept in the "_settings" record.
+  let settings = {}, ckBusy = false, ckTimer = 0;
+  function openToday() {
+    const all = [...tasks.values()];
+    return all.filter(t => t.status !== "complete" && !t.repeatOf && !restingRepeatIn(t, all) && (dueDays(t.due) ?? 0) <= 0)
+      .sort((a, b) => (a.time || "99").localeCompare(b.time || "99"));
+  }
+  function checkinNote() {
+    const list = openToday(), now = new Date();
+    const when = now.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + ", " + two(now.getHours()) + ":" + two(now.getMinutes());
+    return (list.length ? "Still open today:\n" + list.slice(0, 25).map(t => "- " + (t.title || t.text) + (t.time ? " (" + t.time + ")" : "")).join("\n")
+      : "Everything's done for today. Nice work.") + "\n\nAs of " + when + ". Open Get It Done to tick things off or move them to tomorrow.";
+  }
+  const noteCore = s => String(s || "").split("\n\nAs of")[0];
+  function saveSettings(patch) {
+    settings = Object.assign({}, settings, patch);
+    if (col) col.doc("_settings").set(settings).catch(() => {});
+  }
+  async function addCheckin() {
+    if (!mcp || !col || ckBusy) return;
+    ckBusy = true; renderCheckin();
+    try {
+      const today = ymd(new Date()), note = checkinNote();
+      const r = await mcp.callTool("Google Calendar", "create_event", { summary: "Get It Done: what's left today",
+        startTime: today + "T21:00:00", endTime: today + "T21:15:00", description: note, notificationLevel: "NONE",
+        recurrenceData: ["RRULE:FREQ=DAILY"], overrideReminders: [{ method: "popup", minutes: 0 }] });
+      const pl = (r && r.payload) || {};
+      saveSettings({ checkin: { eventId: eventIdOf(pl), url: eventLink(pl), note: noteCore(note), at: Date.now() } });
+      toast("Added a daily 9 pm check-in to Google Calendar.");
+    } catch (e) { toast(mcpMessage(e, "Google Calendar")); }
+    finally { ckBusy = false; renderCheckin(); }
+  }
+  async function refreshCheckin() {
+    const ck = settings.checkin;
+    if (!ck || !ck.eventId || !mcp || demo || ckBusy) return;
+    const note = checkinNote();
+    if (noteCore(note) === ck.note) return;
+    ckBusy = true;
+    try {
+      await mcp.callTool("Google Calendar", "update_event", { eventId: ck.eventId, description: note, notificationLevel: "NONE" });
+      saveSettings({ checkin: Object.assign({}, ck, { note: noteCore(note), at: Date.now() }) });
+    } catch (e) { /* Tried again on the next change. */ }
+    finally { ckBusy = false; }
+  }
+  function renderCheckin() {
+    const link = $("checkinLink"), btn = $("checkinBtn"), ck = settings.checkin;
+    const can = !!(mcp && col && !demo);
+    btn.hidden = !can || !!ck; btn.disabled = ckBusy; btn.textContent = ckBusy ? "Adding check-in…" : "Add 9 pm check-in";
+    btn.onclick = addCheckin;
+    link.hidden = !can || !ck;
+    if (ck) {
+      link.replaceChildren(h("i", { class: "ndot" }), "9 pm check-in · on");
+      link.title = "Opens the daily check-in in Google Calendar. Its note lists what's still open today.";
+      const u = safeLink(ck.url, /(^|\.)google\.com$/); if (u) link.href = u; else link.removeAttribute("href");
+      clearTimeout(ckTimer); ckTimer = setTimeout(refreshCheckin, 20000);
+    }
+  }
+
+  /* ---------- Weekly review ---------- */
+  // Claude reads the last 7 days (what you finished, which routines held, what kept slipping) and writes a
+  // short review with a plan for next week. The latest one is kept in the "_review" record.
+  let review = null, reviewBusy = false, reviewOpen = false;
+  function weekFacts() {
+    const all = [...tasks.values()], today = ymd(new Date()), from = dayPlus(today, -6);
+    const days = [];
+    for (let d = from; d <= today; d = dayPlus(d, 1)) {
+      const s = new Date(d + "T00:00:00").getTime(), e = s + 864e5;
+      days.push({ day: d, done: all.filter(t => t.status === "complete" && doneTime(t) >= s && doneTime(t) < e).map(t => t.title || t.text) });
+    }
+    const routines = all.filter(t => t.repeatUntil && !t.repeatOf).map(t => {
+      const r = repeatStreak(t, all);
+      return { task: t.title || t.text, repeats: repeatLabel(t.repeatDays), until: t.repeatUntil, streak: r.streak,
+        last7: r.last7.map(x => x.day.slice(5) + ":" + x.state).join(" ") };
+    });
+    const slipping = all.filter(t => t.status !== "complete" && !t.repeatOf && (dueDays(t.due) ?? 0) < 0)
+      .map(t => ({ task: t.title || t.text, due: t.due, overdueDays: -dueDays(t.due) }));
+    const minutes = all.filter(t => t.status === "complete" && doneTime(t) >= new Date(from + "T00:00:00").getTime()).reduce((n, t) => n + (t.minutes || 0), 0);
+    return { from, to: today, days, routines, slipping, minutesSavedByHelpers: minutes };
+  }
+  async function writeReview() {
+    if (!sample || reviewBusy) { if (!sample) toast("Open this page on claude.ai to write a review."); return; }
+    reviewBusy = true; reviewOpen = true; renderReview();
+    const facts = weekFacts();
+    try {
+      const out = await sample(`You write a short weekly review for one person's to-do app. Use only the facts below; never invent tasks or numbers.
+
+Facts (JSON): ${JSON.stringify(facts)}
+
+Write plain text, under 200 words, warm and direct, using the person's task names. Exactly these four parts, each a line on its own followed by "- " bullets:
+Done this week
+Routines
+Slipping
+Next week
+In Routines, say which repeating tasks held up (streaks, days done) and which were missed. In Slipping, name overdue or often-missed tasks. In Next week, give 2 to 4 concrete suggestions, like moving a task to a better time or making a routine weekdays only. No headings with # and no bold.`, { modelTier: "default" });
+      const text = cleanText(out && out.text, 4000);
+      if (!text) throw { code: "empty" };
+      review = { text, at: Date.now(), from: facts.from, to: facts.to };
+      if (col) col.doc("_review").set(review).catch(() => {});
+    } catch (e) {
+      toast(e && e.code === "rate_limited" ? "You've reached your Claude usage limit for now. Try again later." : "Couldn't write the review this time. Try again.");
+    } finally { reviewBusy = false; renderReview(); }
+  }
+  function renderReview() {
+    const el = $("review");
+    if (demo || (!sample && !review)) { el.hidden = true; return; }
+    el.hidden = false;
+    const stale = !review || ymd(new Date(review.at)) !== ymd(new Date());
+    const head = h("div", { class: "review-hd" },
+      h("div", null, h("h3", { text: "Weekly review" }),
+        review ? h("span", { class: "when", text: "For " + shortDay(review.from) + " to " + shortDay(review.to) + ", written " + new Date(review.at).toLocaleString(undefined, { weekday: "short", hour: "2-digit", minute: "2-digit" }) }) :
+          h("span", { class: "when", text: "Claude looks at your last 7 days and suggests a plan for next week." })),
+      h("span", { class: "btns" },
+        review ? h("button", { class: "btn", type: "button", "aria-expanded": String(reviewOpen), text: reviewOpen ? "Hide" : "Show", onclick: () => { reviewOpen = !reviewOpen; renderReview(); } }) : null,
+        sample ? h("button", { class: "btn primary", type: "button", disabled: reviewBusy, text: reviewBusy ? "Writing…" : stale ? "Write this week's review" : "Write it again", onclick: writeReview }) : null));
+    // Section names on their own line get bold; everything stays plain text.
+    const body = () => h("div", { class: "body" }, review.text.split("\n").filter(l => l.trim()).map(l =>
+      /^- /.test(l.trim()) ? h("p", { class: "rv-li", text: l.trim().slice(2) }) : h("p", { class: "rv-h", text: l.trim() })));
+    el.replaceChildren(head, reviewOpen && review && !reviewBusy ? body() : null);
+  }
+
+  /* ---------- Day templates ---------- */
+  // Save a day's tasks (names, times, piles, areas) and add them again for today or tomorrow in one tap.
+  // Added tasks skip the helpers; timed ones get their Calendar reminders. Kept in the "_templates" record.
+  let templates = [], tplOpen = false, tplArmed = null;
+  function saveTemplates(list) {
+    templates = list; renderTemplates();
+    if (col) col.doc("_templates").set({ list }).catch(() => toast("Couldn't save the template. Try again."));
+  }
+  function todaysItems() {
+    const all = [...tasks.values()], todayStart = periodStart("day").getTime(), seen = new Set(), out = [];
+    const today = all.filter(t => !restingRepeatIn(t, all) && (t.status === "complete" ? doneTime(t) >= todayStart : !t.repeatOf && (dueDays(t.due) ?? 0) <= 0));
+    for (const t of today.sort((a, b) => (a.time || "99").localeCompare(b.time || "99"))) {
+      const title = (t.title || t.text || "").trim(), k = title.toLowerCase();
+      if (!title || seen.has(k)) continue; seen.add(k);
+      out.push({ title, text: t.text || title, time: t.time || "", area: t.area || "home", pile: PILES[t.pile] ? t.pile : "me" });
+    }
+    return out.slice(0, 40);
+  }
+  function addTemplate(tp, day) {
+    const all = [...tasks.values()];
+    const have = new Set(all.filter(t => t.status !== "complete" && t.due === day).map(t => (t.title || "").toLowerCase()));
+    let added = 0;
+    for (const it of tp.items) {
+      if (have.has(it.title.toLowerCase())) continue;
+      const t = newTask(it.text || it.title);
+      Object.assign(t, { title: it.title, pile: PILES[it.pile] ? it.pile : "me", area: AREAS.includes(it.area) ? it.area : "home", status: "your_turn",
+        due: day, dueAuto: false, time: TIME_RE.test(it.time || "") ? it.time : "", quick: true, finishedAt: Date.now(), yourPart: "From your \"" + tp.name + "\" template." });
+      save(t); added++;
+    }
+    toast(added ? plural(added, "task") + " added for " + shortDay(day) + "." : "Those tasks are already on " + shortDay(day) + ".");
+    if (added) syncReminders();
+  }
+  function renderTemplates() {
+    const btn = $("tplBtn"), panel = $("tplPanel");
+    btn.hidden = !col || demo;
+    btn.setAttribute("aria-expanded", String(tplOpen));
+    panel.hidden = !tplOpen || btn.hidden;
+    if (panel.hidden) return;
+    const today = ymd(new Date()), tomorrow = dayPlus(today, 1);
+    const rows = templates.map(tp => h("div", { class: "tpl-item" },
+      h("span", { class: "nm", text: tp.name }),
+      h("span", { class: "what", text: plural(tp.items.length, "task") + ": " + tp.items.map(i => i.title + (i.time ? " " + i.time : "")).join(", ") }),
+      h("span", { class: "btns" },
+        h("button", { class: "btn primary", type: "button", text: "Add for today", onclick: () => addTemplate(tp, today) }),
+        h("button", { class: "btn", type: "button", text: "Add for tomorrow", onclick: () => addTemplate(tp, tomorrow) }),
+        h("button", { class: "btn warn" + (tplArmed === tp.id ? " armed" : ""), type: "button", text: tplArmed === tp.id ? "Delete it?" : "Delete",
+          onclick: () => { if (tplArmed !== tp.id) { tplArmed = tp.id; renderTemplates(); return; } tplArmed = null; saveTemplates(templates.filter(x => x.id !== tp.id)); toast("Template deleted."); } }))));
+    const name = h("input", { id: "tplName", type: "text", maxlength: "40", placeholder: "Name, like \"Work day\"", "aria-label": "Template name" });
+    const items = todaysItems();
+    panel.replaceChildren(
+      h("h3", { text: "Day templates" }),
+      ...(rows.length ? rows : [h("p", { class: "wrote", text: "No templates yet. Save today's list below, then add it again on any day in one tap." })]),
+      h("div", { class: "tpl-save" }, name,
+        h("button", { class: "btn", type: "button", disabled: !items.length, title: items.length ? items.map(i => i.title).join(", ") : "Nothing on today to save",
+          text: "Save today's " + plural(items.length, "task") + " as a template",
+          onclick: () => {
+            const nm = name.value.trim().slice(0, 40) || "My day";
+            saveTemplates([...templates.filter(x => x.name.toLowerCase() !== nm.toLowerCase()), { id: uid(), name: nm, items, created: Date.now() }].slice(-20));
+            toast("Saved \"" + nm + "\" with " + plural(items.length, "task") + ".");
+          } })));
+  }
+  $("tplBtn").addEventListener("click", () => { tplOpen = !tplOpen; tplArmed = null; renderTemplates(); });
+
+  /* ---------- Today: one list of what's on today, in time order ---------- */
+  // Open tasks due today or earlier (or with no date), timed ones first by time, then what you've finished today.
+  let view = "today", todayOpen = null, todayEdit = null;
+  try { view = localStorage.getItem("gid.view") === "piles" ? "piles" : "today"; } catch (e) {}
+  function setView(v) {
+    view = v; try { localStorage.setItem("gid.view", v); } catch (e) {}
+    render(true);
+  }
+  $("viewToday").addEventListener("click", () => setView("today"));
+  $("viewPiles").addEventListener("click", () => setView("piles"));
+  function todayRow(t, all) {
+    const rested = restingRepeatIn(t, all), isDone = t.status === "complete", isBusy = busy.has(t.id);
+    const now = new Date(), hhmm = two(now.getHours()) + ":" + two(now.getMinutes()), d = dueDays(t.due);
+    const late = !isDone && (d != null && (d < 0 || (d === 0 && t.time && t.time < hhmm)));
+    const tick = h("button", { class: "tick" + (isDone || rested ? " on" : ""), type: "button", disabled: isBusy || demo, text: isDone || rested ? "✓" : "",
+      "aria-label": (isDone ? "Put back on the list: " : "Mark complete: ") + (t.title || t.text),
+      onclick: () => (isDone ? reopen(t) : rested ? undoRepeatDay(t) : markComplete(t)) });
+    const acts = [];
+    if (!isDone && t.reminderUrl) acts.push(h("a", { class: "btn", href: t.reminderUrl, target: "_blank", rel: "noopener", text: "Reminder" }));
+    if (!isDone && !isBusy && !demo) acts.push(h("button", { class: "btn", type: "button", title: "Move it to tomorrow", text: "Tomorrow", onclick: () => snooze(t) }));
+    if (!isDone && !isBusy && !demo && !t.repeatOf) acts.push(h("button", { class: "btn", type: "button", "aria-expanded": String(todayEdit === t.id), text: todayEdit === t.id ? "Close" : "Edit",
+      onclick: () => { todayEdit = todayEdit === t.id ? null : t.id; todayOpen = null; render(true); document.getElementById("te-title-" + t.id)?.focus(); } }));
+    const meta = [
+      h("span", { class: "area", text: PILES[t.pile] ? PILES[t.pile].name : "New" }),
+      // "Your turn" is the normal state here, so only the states that need attention get a tag.
+      isDone || ["your_turn", "done"].includes(t.status) ? null : statusPill(t),
+      late && d < 0 ? h("span", { class: "due late", text: dueText(t.due) }) : null,
+      repeatChip(t), streakChip(t.repeatOf ? (all.find(x => x.id === t.repeatOf) || t) : t)
+    ];
+    const doneAt = isDone ? new Date(doneTime(t)) : null;
+    return h("li", { class: "trow p-" + (t.pile || "none") + (isDone ? " done" : "") },
+      tick,
+      isDone ? h("span", { class: "tm any", text: "Done " + two(doneAt.getHours()) + ":" + two(doneAt.getMinutes()) })
+        : h("span", { class: "tm" + (t.time ? "" : " any") + (late ? " late" : ""), text: t.time || "Any time", title: late ? "Its time has passed" : "" }),
+      h("div", { class: "tmain" },
+        h("button", { class: "ttl", type: "button", "aria-expanded": String(todayOpen === t.id), text: t.title || t.text,
+          onclick: () => { todayOpen = todayOpen === t.id ? null : t.id; todayEdit = null; render(true); } }),
+        h("span", { class: "tmeta" }, meta)),
+      acts.length ? h("div", { class: "tacts" }, acts) : null,
+      todayEdit === t.id ? h("div", { class: "tdetail" }, rowEditForm(t, "te")) : todayOpen === t.id && t.result ? h("div", { class: "tdetail" }, detail(t)) : null);
+  }
+  function renderToday() {
+    $("viewToday").setAttribute("aria-pressed", String(view === "today"));
+    $("viewPiles").setAttribute("aria-pressed", String(view === "piles"));
+    $("todayView").hidden = view !== "today";
+    $("mainPiles").hidden = view === "today";
+    if (view !== "today") return;
+    const all = [...tasks.values()], todayStart = periodStart("day").getTime();
+    const order = { agent: 0, together: 1, me: 2 };
+    const open = all.filter(t => t.status !== "complete" && !t.repeatOf && !restingRepeatIn(t, all) && (dueDays(t.due) ?? 0) <= 0)
+      .sort((a, b) => (a.time ? 0 : 1) - (b.time ? 0 : 1) || (a.time || "").localeCompare(b.time || "") || (dueDays(a.due) ?? 0) - (dueDays(b.due) ?? 0) ||
+        (order[a.pile] ?? 3) - (order[b.pile] ?? 3) || (a.order ?? 1e9) - (b.order ?? 1e9) || a.num - b.num);
+    const done = all.filter(t => t.status === "complete" && doneTime(t) >= todayStart).sort((a, b) => doneTime(a) - doneTime(b));
+    const total = open.length + done.length, pct = total ? Math.round(done.length / total * 100) : 0;
+    const head = h("div", { class: "today-hd" },
+      h("div", null, h("span", { class: "eyebrow", text: new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }) }), h("h2", { text: "Today" })),
+      h("div", { class: "today-count" }, h("span", { text: open.length + " left · " + done.length + " done" }),
+        h("div", { class: "meter", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(pct), "aria-label": "Done today" }, h("i", { style: "width:" + pct + "%" }))));
+    const kids = [head];
+    if (!total) kids.push(h("div", { class: "empty", text: all.length ? "Nothing on today. Add a task above, or see tomorrow's in All piles." : "Add a task above, then press Get it Done." }));
+    if (open.length) kids.push(h("ul", { class: "tlist" }, open.map(t => todayRow(t, all))));
+    else if (done.length) kids.push(h("div", { class: "empty", text: "All done for today. Nice work." }));
+    if (done.length) kids.push(h("p", { class: "tsep", text: "Done today" }), h("ul", { class: "tlist" }, done.map(t => todayRow(t, all))));
+    $("todayView").replaceChildren(...kids);
   }
 
   /* ---------- History: day, week, month, year ---------- */
@@ -1468,8 +1942,10 @@ If pass is false, note says in one or two sentences what to fix.`;
   const serBusy = new Set();
   function addDays(day, n) { const d = new Date(day + "T00:00:00"); d.setDate(d.getDate() + n); return ymd(d); }
   function shortDay(day) { return new Date(day + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }); }
-  const repeatsAfterToday = t => !!(t.repeatUntil && t.due && t.due < t.repeatUntil);
-  function seriesNeeded(t) { return !!(t.repeatUntil && t.time && t.due && !(t.seriesUntil >= t.repeatUntil && t.seriesTime === t.time)); }
+  const repeatsAfterToday = t => !!(t.repeatUntil && t.due && nextRepeatDay(dayPlus(t.due, 1), t.repeatDays, t.repeatUntil));
+  const daysKey = days => (cleanDays(days) || []).join(",");
+  const sameSeriesRule = t => t.seriesTime === t.time && (t.seriesDays || "") === daysKey(t.repeatDays);
+  function seriesNeeded(t) { return !!(t.repeatUntil && t.time && t.due && !(t.seriesUntil >= t.repeatUntil && sameSeriesRule(t))); }
   // RRULE wants UNTIL in UTC: the end of the last day where the person is.
   function untilStamp(day) { return new Date(day + "T23:59:59").toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, ""); }
   async function ensureSeries(t, manual) {
@@ -1477,10 +1953,11 @@ If pass is false, note says in one or two sentences what to fix.`;
     if (!t.time) { if (manual) toast("Add a time to get a daily reminder in Google Calendar."); return "skip"; }
     if (!seriesNeeded(t)) return "skip";
     // Same time as before: only add the days that aren't covered yet. A new time starts a fresh series.
-    const sameTime = t.seriesUntil && t.seriesTime === t.time;
+    const sameTime = t.seriesUntil && sameSeriesRule(t);
     let from = sameTime ? addDays(t.seriesUntil, 1) : t.due;
     if (!sameTime && t.reminderDone && t.reminderAt === t.due + " " + t.time) from = addDays(t.due, 1);
-    if (from > t.repeatUntil) { Object.assign(t, { seriesUntil: t.repeatUntil, seriesTime: t.time }); save(t); return "skip"; }
+    from = nextRepeatDay(from, t.repeatDays, t.repeatUntil);
+    if (!from) { Object.assign(t, { seriesUntil: t.repeatUntil, seriesTime: t.time, seriesDays: daysKey(t.repeatDays) }); save(t); return "skip"; }
     if (!mcp) { if (manual) toast("Calendar reminders only work when this page is open on claude.ai."); return "skip"; }
     serBusy.add(t.id); render();
     try {
@@ -1489,18 +1966,18 @@ If pass is false, note says in one or two sentences what to fix.`;
       const r = await mcp.callTool("Google Calendar", "create_event", {
         summary: t.title || t.text,
         startTime: from + "T" + t.time + ":00", endTime: from + "T" + end + ":00",
-        description: "Daily reminder from Get It Done, until " + shortDay(t.repeatUntil) + ". You wrote: " + t.text,
+        description: repeatLabel(t.repeatDays) + " reminder from Get It Done, until " + shortDay(t.repeatUntil) + ". You wrote: " + t.text,
         notificationLevel: "NONE",
-        recurrenceData: ["RRULE:FREQ=DAILY;UNTIL=" + untilStamp(t.repeatUntil)],
+        recurrenceData: [rruleFor(t.repeatDays, untilStamp(t.repeatUntil))],
         overrideReminders: [{ method: "popup", minutes: 15 }, { method: "popup", minutes: 0 }]
       });
       const pl = (r && r.payload) || {};
       const url = safeLink(pl.htmlLink || (pl.event && pl.event.htmlLink), /(^|\.)google\.com$/);
       const cur = tasks.get(t.id) || t;
-      Object.assign(cur, { seriesUntil: t.repeatUntil, seriesTime: t.time, seriesUrl: url || cur.seriesUrl || "",
+      Object.assign(cur, { seriesUntil: t.repeatUntil, seriesTime: t.time, seriesDays: daysKey(t.repeatDays), seriesUrl: url || cur.seriesUrl || "",
         reminderUrl: url || cur.reminderUrl || "", reminderDone: true, reminderNote: "", reminderAt: from + " " + t.time });
       serBusy.delete(t.id); save(cur);
-      if (manual) toast(sameTime ? "Daily reminders extended to " + shortDay(t.repeatUntil) + "." : "Daily reminders added to Google Calendar until " + shortDay(t.repeatUntil) + ".");
+      if (manual) toast(sameTime ? "Reminders extended to " + shortDay(t.repeatUntil) + "." : repeatLabel(t.repeatDays) + " reminders added to Google Calendar until " + shortDay(t.repeatUntil) + ".");
       return "ok";
     } catch (e) {
       serBusy.delete(t.id); remFailed.add(t.id);
@@ -1525,9 +2002,9 @@ If pass is false, note says in one or two sentences what to fix.`;
       "seriesUntil", "seriesTime", "seriesUrl", "order", "reminderEventId", "reminderPending", "reminderTitle"]) delete copy[k];
     save(copy);
     const today = ymd(new Date());
-    let next = addDays(day, 1);
-    if (next < today) next = today;
-    t.due = next > t.repeatUntil ? t.repeatUntil : next;
+    let from = addDays(day, 1);
+    if (from < today) from = today;
+    t.due = nextRepeatDay(from, t.repeatDays, t.repeatUntil) || t.repeatUntil;
     t.dueAuto = false;
     save(t);
     toast("Done for " + shortDay(day) + ". It's back on " + shortDay(t.due) + ".");
@@ -1539,13 +2016,39 @@ If pass is false, note says in one or two sentences what to fix.`;
     rolledFor = today;
     for (const t of tasks.values()) {
       if (!t.repeatUntil || t.status === "complete" || busy.has(t.id) || !t.due || t.due >= today || today > t.repeatUntil) continue;
-      t.due = today; save(t);
+      const next = nextRepeatDay(today, t.repeatDays, t.repeatUntil);
+      if (next) { t.due = next; save(t); }
     }
+  }
+  function streakChip(t) {
+    if (!t.repeatUntil || t.repeatOf) return null;
+    const { streak } = repeatStreak(t, tasks.values());
+    return streak >= 2 ? h("span", { class: "due streak", title: "Days in a row you've done it, counting only its repeat days", text: streak + "-day streak" }) : null;
+  }
+  function weekDots(t) {
+    if (!t.repeatUntil || t.repeatOf) return null;
+    const { last7 } = repeatStreak(t, tasks.values());
+    const say = { done: "done", missed: "missed", today: "today, not done yet", off: "not a repeat day" };
+    return h("span", { class: "week7", title: "Last 7 days, oldest first" },
+      last7.map(x => h("i", { class: x.state, title: shortDay(x.day) + ": " + say[x.state], "aria-label": shortDay(x.day) + ": " + say[x.state] })));
+  }
+  // Tomorrow: move a task to its next day without editing it. A repeating task skips to its next repeat day.
+  function snooze(t) {
+    const tomorrow = dayPlus(ymd(new Date()), 1);
+    let to = tomorrow;
+    if (t.repeatUntil) {
+      to = nextRepeatDay(tomorrow, t.repeatDays, t.repeatUntil);
+      if (!to) { toast("That was its last repeat day. Tick it or change its end day."); return; }
+    }
+    t.due = to; t.dueAuto = false; save(t); render(true);
+    toast("Moved to " + shortDay(to) + ".");
+    if (!t.repeatUntil && t.time && needsReminder(t)) ensureReminder(t, true);
   }
   function repeatChip(t) {
     if (!t.repeatUntil || t.status === "complete") return null;
-    return h("span", { class: "due rep", title: "Repeats every day. Tick it each day; it comes back the next day until " + shortDay(t.repeatUntil) + ".",
-      text: "↻ Daily until " + shortDay(t.repeatUntil) });
+    const label = repeatLabel(t.repeatDays);
+    return h("span", { class: "due rep", title: "Repeats " + (label === "Daily" ? "every day" : "on " + label.toLowerCase()) + ". Tick it each time; it comes back on its next day until " + shortDay(t.repeatUntil) + ".",
+      text: "↻ " + label + " until " + shortDay(t.repeatUntil) });
   }
 
   function reminderWhen(t) {
@@ -1581,7 +2084,7 @@ If pass is false, note says in one or two sentences what to fix.`;
       h("button", { class: "btn primary", type: "button", text: "Open it", onclick: () => showTask(t.id) }));
   }
   function showTask(id) {
-    open = id; filter = "all"; render(true);
+    open = id; filter = "all"; setView("piles");
     document.querySelector(".task.open")?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
@@ -1607,9 +2110,21 @@ If pass is false, note says in one or two sentences what to fix.`;
       time: h("input", { id: id("time"), class: "hold", type: "time", value: t.time || "" }),
       until: h("input", { id: id("until"), class: "hold", type: "date", value: t.repeatUntil || "", min: t.due || "" })
     };
+    // Which days it repeats on: every day, weekdays, weekends, or days you pick.
+    const cur = cleanDays(t.repeatDays), curKey = (cur || []).join(",");
+    const mode = !cur ? "daily" : curKey === "1,2,3,4,5" ? "weekdays" : curKey === "0,6" ? "weekends" : "custom";
+    f.mode = h("select", { id: id("mode"), class: "hold" },
+      [["daily", "Every day"], ["weekdays", "Weekdays (Mon–Fri)"], ["weekends", "Weekends"], ["custom", "Pick days"]].map(([v, l]) => h("option", { value: v, selected: v === mode, text: l })));
+    f.dayBoxes = [1, 2, 3, 4, 5, 6, 0].map(n => h("input", { type: "checkbox", class: "hold", id: id("d" + n), value: String(n), checked: !!(cur && cur.includes(n)) }));
+    const dayRow = h("div", { class: "daypick", role: "group", "aria-label": "Days it repeats on" },
+      f.dayBoxes.map(b => h("label", { class: "dayopt", for: b.id }, b, ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][Number(b.value)])));
+    dayRow.hidden = mode !== "custom";
+    f.mode.addEventListener("change", () => { dayRow.hidden = f.mode.value !== "custom"; });
+    f.dayRow = dayRow;
     f.due.addEventListener("change", () => { f.until.min = f.due.value || ""; });
     const opts = [h("label", { class: "opt", for: id("due") }, "Due date", f.due), h("label", { class: "opt", for: id("time") }, "Time", f.time),
-      h("label", { class: "opt", for: id("until"), title: "Leave empty for a one-off task" }, "Repeat daily until", f.until)];
+      h("label", { class: "opt", for: id("until"), title: "Leave empty for a one-off task" }, "Repeat until", f.until),
+      h("label", { class: "opt", for: id("mode") }, "Repeat on", f.mode)];
     if (t.pile) {
       f.pile = h("select", { id: id("pile"), class: "hold" }, Object.entries(PILES).map(([k, p]) => h("option", { value: k, selected: k === t.pile, text: p.name })));
       f.area = h("select", { id: id("area"), class: "hold" }, AREAS.map(a => h("option", { value: a, selected: a === t.area, text: a[0].toUpperCase() + a.slice(1) })));
@@ -1619,11 +2134,12 @@ If pass is false, note says in one or two sentences what to fix.`;
     return h("div", { class: "row-edit" },
       h("label", { class: "opt", for: id("title") }, "Task name", f.title),
       h("div", { class: "opts" }, opts),
-      h("p", { class: "wrote", text: "To repeat a task, pick the last day in \"Repeat daily until\". Each day you tick it, it comes back the next day. With a time, it gets a daily reminder in Google Calendar." }),
+      f.dayRow,
+      h("p", { class: "wrote", text: "To repeat a task, pick its last day in \"Repeat until\" and which days in \"Repeat on\". Each time you tick it, it comes back on its next day. With a time, it gets a repeating reminder in Google Calendar." }),
       t.reminderDone && !t.repeatUntil ? h("p", { class: "wrote", text: "This task has a reminder in Google Calendar. A new name, day or time here moves that same reminder." }) : null,
       h("div", { class: "btns" },
         h("button", { class: "btn primary", type: "button", text: "Save changes", onclick: () => saveRowEdit(t, f) }),
-        h("button", { class: "btn", type: "button", text: "Cancel", onclick: () => { ledgerEdit = null; cardEdit = null; render(true); } })));
+        h("button", { class: "btn", type: "button", text: "Cancel", onclick: () => { ledgerEdit = null; cardEdit = null; todayEdit = null; render(true); } })));
   }
   function saveRowEdit(t, f) {
     const title = f.title.value.trim().slice(0, 120);
@@ -1632,20 +2148,30 @@ If pass is false, note says in one or two sentences what to fix.`;
     let until = DATE_RE.test(f.until.value) ? f.until.value : "";
     if (until && due && until <= due) { if (until < due) { toast("Pick a repeat day after the due date."); return; } until = ""; }
     if (until && !due) { toast("Set a due date to start the repeat from."); return; }
-    const oldUntil = t.repeatUntil || "", repeatChanged = until !== oldUntil, hadSeries = !!t.seriesUntil;
+    const m = f.mode.value;
+    let days = m === "weekdays" ? [1, 2, 3, 4, 5] : m === "weekends" ? [0, 6] : m === "custom" ? cleanDays(f.dayBoxes.filter(b => b.checked).map(b => Number(b.value))) : null;
+    if (until && m === "custom" && !f.dayBoxes.some(b => b.checked)) { toast("Pick at least one day to repeat on."); return; }
+    const oldUntil = t.repeatUntil || "", oldDays = daysKey(t.repeatDays), hadSeries = !!t.seriesUntil, oldSeriesDays = t.seriesDays || "";
+    const repeatChanged = until !== oldUntil || (until && daysKey(days) !== oldDays);
     t.repeatUntil = until || null;
+    t.repeatDays = until ? days : null;
     const whenChanged = due !== (t.due || "") || time !== (t.time || "") || repeatChanged;
     if (due !== (t.due || "")) t.dueAuto = false;
     t.due = due; t.time = time;
+    // A repeating task starts on its first day that matches.
+    if (until && due && !repeatsOn(due, t.repeatDays)) { const first = nextRepeatDay(due, t.repeatDays, until); if (first) t.due = first; }
     if (f.pile && PILES[f.pile.value] && f.pile.value !== t.pile) {
       t.pile = f.pile.value; t.order = null;
       if (t.status === "done" || t.status === "your_turn") t.status = t.pile === "agent" ? "done" : "your_turn";
     }
     if (f.area && AREAS.includes(f.area.value)) t.area = f.area.value;
-    ledgerEdit = null; cardEdit = null; remFailed.delete(t.id); save(t); render(true);
+    ledgerEdit = null; cardEdit = null; todayEdit = null; remFailed.delete(t.id); save(t); render(true);
     if (repeatChanged && !until && hadSeries) toast("Saved. It no longer repeats here. Delete the remaining daily events in Google Calendar.");
     else if (until && hadSeries && until < (t.seriesUntil || "")) toast("Saved. Google Calendar still has reminders until " + shortDay(t.seriesUntil) + ", so delete the extra days there.");
-    else if (until && hadSeries && t.seriesTime && t.seriesTime !== time) { ensureReminder(t, true); setTimeout(() => toast("The daily reminder at " + t.seriesTime + " is still in Google Calendar. Delete it there."), 3600); }
+    else if (until && hadSeries && ((t.seriesTime && t.seriesTime !== time) || oldSeriesDays !== daysKey(t.repeatDays))) {
+      const oldTime = t.seriesTime; ensureReminder(t, true);
+      setTimeout(() => toast("The earlier repeating reminder" + (oldTime ? " at " + oldTime : "") + " is still in Google Calendar. Delete it there."), 3600);
+    }
     else if (until && t.status !== "complete" && !time) toast("Saved. It repeats daily until " + shortDay(until) + ". Add a time to get daily reminders.");
     else if (until && t.status !== "complete" && seriesNeeded(t)) ensureReminder(t, true);
     else if (until) toast("Saved your changes.");
@@ -1922,7 +2448,8 @@ If pass is false, note says in one or two sentences what to fix.`;
   // Keep Up next current as the clock moves past a task's time.
   // Every minute: refresh Up next; when the day changes, refresh the date, greeting and every list.
   setInterval(() => { if (ymd(new Date()) !== dayKey) { rollRepeats(); renderGreeting(); render(); } else { renderGreeting(); renderTop(); renderNext(); } }, 60000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { renderGreeting(); render(); } });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { renderGreeting(); render(); notionPull(); } });
+  setInterval(() => { if (!document.hidden) notionPull(); }, 180000);
   (async () => {
     const C = window.claude;
     if (!C || !C.use) { startDemo(); return; }
@@ -1942,6 +2469,9 @@ If pass is false, note says in one or two sentences what to fix.`;
         for (const ch of snap.docChanges()) {
           if (ch.doc.id[0] === "_") {
             if (ch.doc.id === "_notion") { const c = ch.type === "removed" ? null : ch.doc.data(); notionCfg = c && c.ds ? c : null; }
+            if (ch.doc.id === "_settings") { const c = ch.type === "removed" ? null : ch.doc.data(); settings = c || {}; }
+            if (ch.doc.id === "_review") { const c = ch.type === "removed" ? null : ch.doc.data(); review = c && c.text ? c : null; }
+            if (ch.doc.id === "_templates") { const c = ch.type === "removed" ? null : ch.doc.data(); templates = c && Array.isArray(c.list) ? c.list : []; }
             continue;
           }
           if (busy.has(ch.doc.id)) continue;
@@ -1951,7 +2481,7 @@ If pass is false, note says in one or two sentences what to fix.`;
         render();
         // Once the saved tasks are in, copy anything new or changed to Notion.
         if (!snap.metadata.fromCache) rollRepeats();
-        if (notionCfg && !notionPrimed && !snap.metadata.fromCache) { notionPrimed = true; for (const id of tasks.keys()) notionQueue(id, 2500); }
+        if (notionCfg && !notionPrimed && !snap.metadata.fromCache) { notionPrimed = true; for (const id of tasks.keys()) notionQueue(id, 2500); setTimeout(() => notionPull(true), 4000); }
       }, () => { clearTimeout(slow); notice("Your saved tasks can't be loaded right now. New tasks won't be kept."); col = null; });
     } else {
       notes.push("Tasks aren't being saved in this view.");
