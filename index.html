@@ -824,6 +824,20 @@ textarea.edit-field{min-height:220px;resize:vertical}
     if (t.notionId && t.notionSig === sig && t.notionBody === bsig) return;
     let pid = t.notionId || "", url = t.notionUrl || "";
     if (!pid) {
+      // One row per task, even with the app open in two places: whoever starts first creates it, and a
+      // create that may have gone through without telling us is looked up by App ID before trying again.
+      const np = t.notionPending;
+      if (np && Date.now() - np.at < PENDING_MS) {
+        if (np.tab !== TAB) throw { code: "notion_pending" };
+      }
+      if (np) {
+        const found = await notionRowFor(t.id);
+        if (found) { pid = found.pid; url = found.url; }
+      }
+    }
+    if (!pid) {
+      const pend = tasks.get(t.id); if (!pend) return;
+      pend.notionPending = { tab: TAB, at: Date.now() }; save(pend, true);
       const page = { properties: Object.fromEntries(Object.entries(props).filter(([, v]) => v != null)) };
       if (body) page.content = body;
       const ref = nPageRef(await mcp.callTool("Notion", "notion-create-pages", { parent: { data_source_id: notionCfg.ds }, pages: [page], allow_async: false }));
@@ -835,8 +849,24 @@ textarea.edit-field{min-height:220px;resize:vertical}
     }
     const cur = tasks.get(t.id);
     if (!cur) return;
-    Object.assign(cur, { notionId: pid, notionUrl: nSafe(url) || nSafe(cur.notionUrl) || "", notionSig: sig, notionBody: bsig });
+    Object.assign(cur, { notionId: pid, notionUrl: nSafe(url) || nSafe(cur.notionUrl) || "", notionSig: sig, notionBody: bsig, notionPending: null });
     save(cur, true);
+  }
+  const samePage = (a, b) => !!a && !!b && String(a).replace(/-/g, "").toLowerCase() === String(b).replace(/-/g, "").toLowerCase();
+  async function notionRowFor(appId) {
+    const { obj } = nParse(await mcp.callTool("Notion", "notion-query-data-sources", { data: { mode: "rows", data_source_url: "collection://" + notionCfg.ds, limit: 5,
+      filter_properties: ["Task", "App ID"],
+      filter: { type: "group", operator: "and", filters: [{ type: "property", property: "App ID", propertyType: "text", operator: "string_is", value: { type: "exact", value: appId } }] } } }));
+    const row = ((obj && (obj.results || obj.rows)) || [])[0];
+    const pid = row && pageIdFromUrl(row.url);
+    return pid ? { pid, url: nSafe(String(row.url || "").split("?")[0]) } : null;
+  }
+  // A second row for a task that already has its own (made when the app was open in two places) is
+  // ignored, and marked so it doesn't look like a live task in Notion.
+  const nStray = new Set();
+  function markStray(pid) {
+    if (nStray.has(pid)) return; nStray.add(pid);
+    mcp.callTool("Notion", "notion-update-page", { page_id: pid, command: "update_properties", properties: { "Status": "Deleted in app" } }).catch(() => nStray.delete(pid));
   }
   async function notionRun() {
     if (nRunning || !notionCfg || !mcp) return;
@@ -850,6 +880,7 @@ textarea.edit-field{min-height:220px;resize:vertical}
         if (busy.has(id)) { later.push(id); continue; }
         try { await notionPush(t); }
         catch (e) {
+          if (e && e.code === "notion_pending") { later.push(id); continue; }
           if (N_STOP.has(e && e.code)) { nQueue.add(id); throw e; }
           later.push(id); nErr = "Some tasks couldn't be copied to Notion. They'll be tried again.";
         }
@@ -1523,6 +1554,7 @@ If pass is false, note says in one or two sentences what to fix.`;
         area: AREAS.includes(f.area) ? f.area : null, pile: PILES[f.pile] ? f.pile : null, status: PILES[f.pile] ? "queued" : "inbox" });
       save(n); return "added";
     }
+    if (t.notionId && pid && !samePage(pid, t.notionId)) { if (appId && f.title) markStray(pid); return ""; }
     if (busy.has(t.id) || !t.notionSig) return "";
     let sent = null;
     try { sent = notionFields(JSON.parse(t.notionSig)); } catch (e) { return ""; }
