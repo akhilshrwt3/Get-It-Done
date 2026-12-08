@@ -1214,12 +1214,12 @@ If pass is false, note says in one or two sentences what to fix.`;
 
   // Each card has a tick, Open reminder and Edit right on it, so you don't need to open the task.
   function card(t, idx, list) {
-    const isOpen = open === t.id, isBusy = busy.has(t.id), isDone = t.status === "complete";
+    const isOpen = open === t.id, isBusy = busy.has(t.id), isDone = t.status === "complete", rested = restingRepeatIn(t, tasks.values());
     const isEditing = cardEdit === t.id && !isBusy;
     const tick = h("button", { class: "tick", type: "button", disabled: isBusy || demo,
-      "aria-label": (isDone ? "Put back on the list: " : "Mark complete: ") + (t.title || t.text), text: isDone ? "✓" : "",
-      onclick: () => (isDone ? reopen(t) : markComplete(t)) });
-    if (isDone) tick.classList.add("on");
+      "aria-label": (isDone ? "Put back on the list: " : rested ? "Not done today after all: " : "Mark complete: ") + (t.title || t.text), text: isDone || rested ? "✓" : "",
+      onclick: () => (isDone ? reopen(t) : rested ? undoRepeatDay(t) : markComplete(t)) });
+    if (isDone || rested) tick.classList.add("on");
     const acts = [];
     if (!isDone && list && !demo) {
       const canUp = idx > 0, canDown = idx < list.length - 1 && list[idx + 1].status !== "complete";
@@ -1235,7 +1235,7 @@ If pass is false, note says in one or two sentences what to fix.`;
         h("span", { class: "t" }, h("span", { class: "num", text: "#" + pad(t.num) }), h("span", { class: "title", text: t.title || t.text })),
         h("span", { class: "meta" },
           t.area ? h("span", { class: "area", text: t.area }) : null,
-          statusPill(t),
+          restingRepeatIn(t, tasks.values()) ? h("span", { class: "pill good" }, h("span", { class: "dot" }), "Done for today") : statusPill(t),
           dueChip(t),
           repeatChip(t),
           SAVED.has(t.status) && t.minutes ? h("span", { class: "mins", text: "+" + t.minutes + " min" }) : null))),
@@ -1509,6 +1509,15 @@ If pass is false, note says in one or two sentences what to fix.`;
       return (e && e.code) || "error";
     }
   }
+  // Unticking a repeating task that's done for today: today's finished copy goes, and the task is back for today.
+  function undoRepeatDay(t) {
+    const todayStart = periodStart("day").getTime();
+    const copy = [...tasks.values()].find(c => c.repeatOf === t.id && c.status === "complete" && doneTime(c) >= todayStart);
+    if (copy) remove(copy);
+    t.due = copy && copy.due ? copy.due : ymd(new Date());
+    save(t);
+    toast("Back on today's list.");
+  }
   function finishRepeatDay(t) {
     const day = t.due, now = Date.now();
     const copy = Object.assign({}, t, { id: uid(), num: nextNum(), status: "complete", completedAt: now, prevStatus: t.status, repeatOf: t.id, due: day });
@@ -1672,9 +1681,15 @@ If pass is false, note says in one or two sentences what to fix.`;
     $("hello").textContent = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
     if (name) { $("name").textContent = name; $("nameWrap").hidden = false; }
   }
+  // "Repeating" shows every task set to repeat daily, including ones already done for today.
+  const isRepeatTask = t => !!(t.repeatUntil && !t.repeatOf);
+  const inFilter = t => filter === "all" || (filter === "repeat" ? isRepeatTask(t) : t.area === filter);
   function renderFilters() {
     const all = [...tasks.values()];
-    const opts = [["all", "All", all.length], ...AREAS.map(a => [a, a[0].toUpperCase() + a.slice(1), all.filter(t => t.area === a).length])];
+    const today = ymd(new Date());
+    const reps = all.filter(t => isRepeatTask(t) && (t.status !== "complete" || t.repeatUntil >= today)).length;
+    const opts = [["all", "All", all.length], ...AREAS.map(a => [a, a[0].toUpperCase() + a.slice(1), all.filter(t => t.area === a).length]),
+      ["repeat", "↻ Repeating", reps]];
     $("filters").replaceChildren(...opts.map(([k, label, n]) => h("button", { class: "chip", type: "button", "aria-pressed": String(filter === k),
       onclick: () => { filter = k; try { localStorage.setItem("gid.filter", k); } catch (e) {} render(); } }, label, h("span", { class: "n", text: String(n) }))));
   }
@@ -1697,7 +1712,7 @@ If pass is false, note says in one or two sentences what to fix.`;
   }
   function move(t, dir) {
     const full = pileSorted(t.pile).filter(x => x.status !== "complete");
-    const visible = full.filter(x => filter === "all" || x.area === filter);
+    const visible = full.filter(inFilter);
     const i = visible.indexOf(t), other = visible[i + dir];
     if (i < 0 || !other) return;
     const changed = new Set();
@@ -1710,23 +1725,24 @@ If pass is false, note says in one or two sentences what to fix.`;
   }
 
   function renderPiles() {
-    const all = [...tasks.values()].filter(t => t.pile && (filter === "all" || t.area === filter));
+    const all = [...tasks.values()].filter(t => t.pile && inFilter(t));
     $("piles").replaceChildren(...Object.entries(PILES).map(([key, p]) => {
       // The piles show what's current: every open task (overdue ones too), and finished tasks only if
       // they're due today or later, or were finished today. Older finished tasks stay in What you got done.
-      const inArea = pileSorted(key).filter(t => filter === "all" || t.area === filter);
+      const inArea = pileSorted(key).filter(inFilter);
       const todayStart = periodStart("day").getTime();
       const resting = t => restingRepeatIn(t, tasks.values());
-      const current = t => ((t.repeatOf || resting(t)) && t.id !== open) ? false : t.status !== "complete" || (dueDays(t.due) ?? -1) >= 0 || doneTime(t) >= todayStart || t.id === open;
+      const repView = filter === "repeat", todayDay = ymd(new Date());
+      const current = t => repView ? (t.status !== "complete" || t.repeatUntil >= todayDay || doneTime(t) >= todayStart) : ((t.repeatOf || resting(t)) && t.id !== open) ? false : t.status !== "complete" || (dueDays(t.due) ?? -1) >= 0 || doneTime(t) >= todayStart || t.id === open;
       const list = inArea.filter(current);
-      const restingN = inArea.filter(t => resting(t) && t.id !== open).length;
-      const older = inArea.filter(t => t.status === "complete" && !list.includes(t)).length;
-      const openCount = list.filter(t => t.status !== "complete").length;
+      const restingN = repView ? 0 : inArea.filter(t => resting(t) && t.id !== open).length;
+      const older = repView ? 0 : inArea.filter(t => t.status === "complete" && !list.includes(t)).length;
+      const openCount = list.filter(t => t.status !== "complete" && !restingRepeatIn(t, tasks.values())).length;
       return h("section", { class: "pile", "data-pile": key },
         h("div", { class: "pile-hd" },
           h("div", { class: "row" }, h("h2", null, h("i"), p.name), h("span", { class: "count", text: openCount + " open" })),
           h("p", { text: p.hint })),
-        list.length ? list.map(card) : h("div", { class: "empty", text: older ? "All done here. Nothing open or due today." : tasks.size ? "Nothing here yet" : "Add a task above, then press Get it Done" }),
+        list.length ? list.map(card) : h("div", { class: "empty", text: repView ? "No repeating tasks in this pile." : older ? "All done here. Nothing open or due today." : tasks.size ? "Nothing here yet" : "Add a task above, then press Get it Done" }),
         restingN ? h("p", { class: "rested", text: "↻ " + (restingN === 1 ? "1 repeating task is" : restingN + " repeating tasks are") + " done for today. Back tomorrow." }) : null,
         older ? h("button", { class: "older", type: "button", text: "See your earlier finished tasks ↓", title: "They're listed in What you got done, further down",
           onclick: () => document.querySelector(".history")?.scrollIntoView({ behavior: "smooth", block: "start" }) }) : null);
