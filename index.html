@@ -131,6 +131,7 @@ button{cursor:pointer}
 .pile-hd h2 i{display:none}
 .pile-hd p{margin:0;font-size:15px;font-weight:600;opacity:.8}
 .pile-hd .count{font:700 14px/1 var(--mono);background:var(--ink);color:#fff;padding:7px 10px;border-radius:999px;white-space:nowrap}
+.rested{margin:0;align-self:center;text-align:center;font-size:14px;font-weight:700;padding:6px 12px;border-radius:999px;background:#E3E9FF;border:2px solid var(--ink)}
 .older{all:unset;cursor:pointer;align-self:center;font-size:14px;font-weight:700;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.55);border:2px dashed var(--ink)}
 .older:hover{background:var(--paper)}
 .older:focus-visible{outline:4px solid var(--blue);outline-offset:3px}
@@ -452,7 +453,8 @@ textarea.edit-field{min-height:220px;resize:vertical}
       d == null ? 9999 : d, t.order ?? 1e9, t.num || 0];
   }
   function pickNext(list, busy, now = new Date()) {
-    const keyed = [...list].filter(t => t.status in NEXT_RANK && !(busy && busy.has(t.id))).map(t => [nextKey(t, now), t]);
+    const arr = [...list];
+    const keyed = arr.filter(t => t.status in NEXT_RANK && !(busy && busy.has(t.id)) && !restingRepeat(t, arr, now)).map(t => [nextKey(t, now), t]);
     keyed.sort(([x], [y]) => { for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; });
     return keyed.length ? keyed[0][1] : null;
   }
@@ -469,7 +471,15 @@ textarea.edit-field{min-height:220px;resize:vertical}
   }
   // A finished task belongs to the day you finished it. A task that isn't done yet belongs to today,
   // so anything left over from earlier days rolls forward until you tick it off.
-  const dayOf = (t, nowTs) => (t.status === "complete" ? doneTime(t) : nowTs);
+  // An unfinished task due on a later day (like a repeating task you've already done today) isn't today's yet.
+  const dayOf = (t, nowTs) => (t.status === "complete" ? doneTime(t) : (dueDays(t.due, new Date(nowTs)) ?? 0) > 0 ? -Infinity : nowTs);
+  // A repeating task you've ticked off today waits, out of sight, for its next day.
+  function restingRepeat(t, list, now = new Date()) {
+    if (!t.repeatUntil || t.status === "complete" || (dueDays(t.due, now) ?? 0) <= 0) return false;
+    const todayStart = periodStart("day", now).getTime();
+    for (const c of list) if (c.repeatOf === t.id && c.status === "complete" && doneTime(c) >= todayStart) return true;
+    return false;
+  }
   // The tasks shown for a range: done (completed in it, newest first) and all (done plus everything unfinished).
   function historySets(list, start, nowTs) {
     const arr = [...list];
@@ -516,14 +526,14 @@ textarea.edit-field{min-height:220px;resize:vertical}
   const N_SCHEMA = `CREATE TABLE ("Task" TITLE, "Done" CHECKBOX, "Status" SELECT('New':gray, 'Sorted':gray, 'Doer working':blue, 'Checking':blue, 'Done by agent':green, 'Your turn':pink, 'Needs your OK':orange, 'Approved':yellow, 'Needs a look':red, 'Complete':green, 'Deleted in app':gray), "Pile" SELECT('Agent does it':yellow, 'We do it together':green, 'Only I can do it':pink), "Life area" SELECT('Work':blue, 'Home':brown, 'Family':purple, 'Money':green, 'Health':red), "Due" DATE, "Completed on" DATE, "Minutes saved" NUMBER, "You wrote" RICH_TEXT, "Your part" RICH_TEXT, "Calendar reminder" URL, "Gmail draft" URL, "Task no" NUMBER, "App ID" RICH_TEXT COMMENT 'Used by Get It Done to keep this row in sync. Please leave it as it is.')`;
 
   root.GidLogic = { two, ymd, DATE_RE, TIME_RE, dueDays, dueText, splitLines, applySorterDates, withDefaultDue,
-    NEXT_RANK, nextKey, pickNext, doneTime, periodStart, dayOf, historySets,
+    NEXT_RANK, nextKey, pickNext, doneTime, periodStart, dayOf, historySets, restingRepeat,
     N_SCHEMA, notionProps, notionBody, nHash };
 })(typeof window !== "undefined" ? window : globalThis);
 </script>
 <script>
 (() => {
   const { two, ymd, DATE_RE, TIME_RE, dueDays, dueText, splitLines, applySorterDates, withDefaultDue,
-    doneTime, periodStart, dayOf, historySets, N_SCHEMA, notionProps, notionBody, nHash } = window.GidLogic;
+    doneTime, periodStart, dayOf, historySets, restingRepeat: restingRepeatIn, N_SCHEMA, notionProps, notionBody, nHash } = window.GidLogic;
   const AREAS = ["work", "home", "family", "money", "health"];
   const PILES = {
     agent:    { name: "Agent does it",   hint: "Finished for you, start to end" },
@@ -1706,14 +1716,18 @@ If pass is false, note says in one or two sentences what to fix.`;
       // they're due today or later, or were finished today. Older finished tasks stay in What you got done.
       const inArea = pileSorted(key).filter(t => filter === "all" || t.area === filter);
       const todayStart = periodStart("day").getTime();
-      const current = t => (t.repeatOf && t.id !== open) ? false : t.status !== "complete" || (dueDays(t.due) ?? -1) >= 0 || doneTime(t) >= todayStart || t.id === open;
-      const list = inArea.filter(current), older = inArea.length - list.length;
+      const resting = t => restingRepeatIn(t, tasks.values());
+      const current = t => ((t.repeatOf || resting(t)) && t.id !== open) ? false : t.status !== "complete" || (dueDays(t.due) ?? -1) >= 0 || doneTime(t) >= todayStart || t.id === open;
+      const list = inArea.filter(current);
+      const restingN = inArea.filter(t => resting(t) && t.id !== open).length;
+      const older = inArea.filter(t => t.status === "complete" && !list.includes(t)).length;
       const openCount = list.filter(t => t.status !== "complete").length;
       return h("section", { class: "pile", "data-pile": key },
         h("div", { class: "pile-hd" },
           h("div", { class: "row" }, h("h2", null, h("i"), p.name), h("span", { class: "count", text: openCount + " open" })),
           h("p", { text: p.hint })),
         list.length ? list.map(card) : h("div", { class: "empty", text: older ? "All done here. Nothing open or due today." : tasks.size ? "Nothing here yet" : "Add a task above, then press Get it Done" }),
+        restingN ? h("p", { class: "rested", text: "↻ " + (restingN === 1 ? "1 repeating task is" : restingN + " repeating tasks are") + " done for today. Back tomorrow." }) : null,
         older ? h("button", { class: "older", type: "button", text: "See your earlier finished tasks ↓", title: "They're listed in What you got done, further down",
           onclick: () => document.querySelector(".history")?.scrollIntoView({ behavior: "smooth", block: "start" }) }) : null);
     }));

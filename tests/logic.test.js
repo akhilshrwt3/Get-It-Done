@@ -200,3 +200,16 @@ test("applySorterDates ignores a repeat day that isn't after the due day", () =>
   assert.equal(L.applySorterDates({ due: "2026-12-08" }, { repeat_until: "2026-12-08" }).repeatUntil, undefined);
   assert.equal(L.applySorterDates({ due: "2026-12-08" }, { repeat_until: "nope" }).repeatUntil, undefined);
 });
+
+test("a repeating task ticked today rests until its next day", () => {
+  const now = at(2026, 12, 8, 19, 0);
+  const parent = { id: "din", status: "your_turn", due: "2026-12-09", repeatUntil: "2026-12-11", num: 1 };
+  const doneToday = { id: "c1", repeatOf: "din", status: "complete", completedAt: at(2026, 12, 8, 18, 0).getTime(), due: "2026-12-08", num: 2 };
+  const water = { id: "w", status: "your_turn", due: "2026-12-08", num: 3 };
+  const list = [parent, doneToday, water];
+  assert.equal(L.restingRepeat(parent, list, now), true);
+  assert.equal(L.restingRepeat(parent, [parent, water], now), false, "not ticked today, so it isn't hidden");
+  assert.equal(L.pickNext(list, new Set(), now).id, "w", "Up next skips it");
+  const { all } = L.historySets(list, L.periodStart("day", now).getTime(), now.getTime());
+  assert.deepEqual(all.map(t => t.id).sort(), ["c1", "w"], "today's history has the finished day once, not tomorrow's copy");
+});
