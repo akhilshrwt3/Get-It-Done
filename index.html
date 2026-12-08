@@ -2092,6 +2092,17 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
   function markComplete(t) { if (t.status !== "complete" && repeatsAfterToday(t)) return finishRepeatDay(t); if (t.status !== "complete") t.prevStatus = t.status; t.status = "complete"; t.completedAt = Date.now(); save(t); toast("Marked complete. It stays in your history."); }
   // Reopening puts a task back exactly where it was: waiting for your OK, approved, or your turn.
   function reopen(t) {
+    // A finished day of a repeating task: unticking it brings the repeating task back for that day.
+    if (t.repeatOf) {
+      const parent = tasks.get(t.repeatOf);
+      if (parent && parent.status !== "complete") {
+        remove(t);
+        const today = ymd(new Date());
+        parent.due = t.due && t.due >= today ? t.due : today;
+        save(parent); toast("Back on " + (parent.due === today ? "today's list." : shortDay(parent.due) + "."));
+        return;
+      }
+    }
     const prev = t.prevStatus;
     let s;
     if (prev && STATUS[prev] && !["complete", "doing", "checking"].includes(prev)) s = prev;
