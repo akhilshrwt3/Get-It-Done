@@ -777,6 +777,8 @@ textarea.edit-field{min-height:220px;resize:vertical}
   const HARD_STOP = new Set(["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "capability_removed", "session_expired"]);
 
   const $ = id => document.getElementById(id);
+  // replaceChildren would show null or false as text; leave them out.
+  const kidsOf = (...a) => a.flat().filter(x => x !== null && x !== undefined && x !== false);
   const tasks = new Map();
   const busy = new Set();
   const writes = new Map();
@@ -950,11 +952,11 @@ textarea.edit-field{min-height:220px;resize:vertical}
     }
     if (nState === "error" && !nRunning) {
       link.hidden = true; btn.hidden = false; btn.className = "nchip err"; btn.disabled = false;
-      btn.replaceChildren(h("i", { class: "ndot" }), "Notion not synced · Retry"); btn.title = nErr; btn.onclick = notionRetry; return;
+      btn.replaceChildren(...kidsOf(h("i", { class: "ndot" }), "Notion not synced · Retry")); btn.title = nErr; btn.onclick = notionRetry; return;
     }
     btn.hidden = true; link.hidden = false;
     link.className = "nchip" + (nRunning || nQueue.size ? " busy" : "");
-    link.replaceChildren(h("i", { class: "ndot" }), nRunning || nQueue.size ? "Notion · syncing…" : "Notion · synced");
+    link.replaceChildren(...kidsOf(h("i", { class: "ndot" }), nRunning || nQueue.size ? "Notion · syncing…" : "Notion · synced"));
     link.title = "Open your Get It Done database in Notion";
     const u = nSafe(notionCfg.url); if (u) link.href = u; else link.removeAttribute("href");
   }
@@ -1723,7 +1725,7 @@ If pass is false, note says in one or two sentences what to fix.`;
     chip.disabled = ckBusy;
     chip.title = ck ? "Check-in in Google Calendar. Its note lists what's still open that day. Click to change it." : "A Calendar reminder listing what's still open";
     const when = ck ? ckWhen(ck) : "";
-    chip.replaceChildren(...(ck ? [h("i", { class: "ndot" }), "Check-in · " + ckLabel(ckTime()) + (when ? " · " + when : "")] : [ckBusy ? "Adding check-in…" : "Add check-in"]));
+    chip.replaceChildren(...kidsOf(...(ck ? [h("i", { class: "ndot" }), "Check-in · " + ckLabel(ckTime()) + (when ? " · " + when : "")] : [ckBusy ? "Adding check-in…" : "Add check-in"])));
     chip.onclick = () => { ckOpen = !ckOpen; renderCheckin(); if (ckOpen) $("ckTime")?.focus(); };
     if (ckOpen && !panel.contains(document.activeElement)) {
       const t = h("input", { id: "ckTime", type: "time", value: ck ? ckTime() : "21:00", "aria-label": "Check-in time" });
@@ -1747,7 +1749,7 @@ If pass is false, note says in one or two sentences what to fix.`;
       const go = () => saveCheckin(t.value, rule());
       t.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); go(); } });
       const u = ck ? safeLink(ck.url, /(^|\.)google\.com$/) : "";
-      panel.replaceChildren(
+      panel.replaceChildren(...kidsOf(
         h("label", { for: "ckTime" }, "At", t),
         h("label", { for: "ckMode" }, "Repeat", sel),
         dateLab, dayRow,
@@ -1755,7 +1757,7 @@ If pass is false, note says in one or two sentences what to fix.`;
         u ? h("a", { class: "btn", href: u, target: "_blank", rel: "noopener", text: "Open in Calendar" }) : null,
         ck ? h("button", { class: "btn warn", type: "button", disabled: ckBusy, text: "Turn off", onclick: removeCheckin }) : null,
         h("button", { class: "btn", type: "button", text: "Cancel", onclick: () => { ckOpen = false; renderCheckin(); } }),
-        h("p", { class: "hint", text: ck ? "A new time moves your check-in. New days replace it with one for those days." : "Adds one event to Google Calendar on the days you choose. Its note lists what's still open that day and updates while this app is open." }));
+        h("p", { class: "hint", text: ck ? "A new time moves your check-in. New days replace it with one for those days." : "Adds one event to Google Calendar on the days you choose. Its note lists what's still open that day and updates while this app is open." })));
     }
     if (ck) { clearTimeout(ckTimer); ckTimer = setTimeout(refreshCheckin, 20000); }
   }
@@ -1820,7 +1822,7 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
     // Section names on their own line get bold; everything stays plain text.
     const body = () => h("div", { class: "body" }, review.text.split("\n").filter(l => l.trim()).map(l =>
       /^- /.test(l.trim()) ? h("p", { class: "rv-li", text: l.trim().slice(2) }) : h("p", { class: "rv-h", text: l.trim() })));
-    el.replaceChildren(head, reviewOpen && review && !reviewBusy ? body() : null);
+    el.replaceChildren(...kidsOf(head, reviewOpen && review && !reviewBusy ? body() : null));
   }
 
   /* ---------- Day templates ---------- */
@@ -1925,7 +1927,7 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
     const name = h("input", { id: "tplName", type: "text", maxlength: "40", placeholder: "Name, like \"Work day\"", "aria-label": "Template name" });
     const items = todaysItems();
     const remindAll = h("input", { id: "tplRemind", type: "checkbox", checked: true });
-    panel.replaceChildren(
+    panel.replaceChildren(...kidsOf(
       h("h3", { text: "Day templates" }),
       ...(rows.length ? rows : [h("p", { class: "wrote", text: "No templates yet. Save today's list below, then add it again on any day in one tap." })]),
       h("div", { class: "tpl-save" }, name,
@@ -1937,7 +1939,7 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
             const its = items.map(it => ({ ...it, remind: remindAll.checked }));
             saveTemplates([...templates.filter(x => x.name.toLowerCase() !== nm.toLowerCase()), { id: uid(), name: nm, items: its, created: Date.now() }].slice(-20));
             toast("Saved \"" + nm + "\" with " + plural(items.length, "task") + ".");
-          } })));
+          } }))));
   }
   $("tplBtn").addEventListener("click", () => { tplOpen = !tplOpen; tplArmed = null; renderTemplates(); });
 
@@ -2006,18 +2008,18 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
     const el = $("timers");
     const live = timers.filter(x => tasks.has(x.id) || !col);
     el.hidden = !live.length;
-    if (!live.length) { el.replaceChildren(); return; }
-    el.replaceChildren(h("span", { class: "lbl", text: "Timers" }), ...live.map(x => h("span", { class: "tchip" },
+    if (!live.length) { el.replaceChildren(...kidsOf()); return; }
+    el.replaceChildren(...kidsOf(h("span", { class: "lbl", text: "Timers" }), ...live.map(x => h("span", { class: "tchip" },
       h("span", { class: "nm", text: x.title }), h("span", { class: "left", "data-timer": x.id, text: leftText(x.endsAt - Date.now()) }),
       x.repeat ? h("span", { class: "rp", text: "every " + (x.minutes % 60 === 0 ? plural(x.minutes / 60, "hr") : x.minutes + " min") }) : null,
-      h("button", { type: "button", "aria-label": "Stop timer for " + x.title, text: "Stop", onclick: () => stopTimer(x.id) }))));
+      h("button", { type: "button", "aria-label": "Stop timer for " + x.title, text: "Stop", onclick: () => stopTimer(x.id) })))));
   }
   function showAlarm() {
     const el = $("alarm"), a = alarmQueue[0];
     if (!a) { el.hidden = true; clearInterval(titleFlash); titleFlash = 0; document.title = baseTitle; return; }
     const t = tasks.get(a.id);
     const close = () => { alarmQueue.shift(); showAlarm(); };
-    el.replaceChildren(
+    el.replaceChildren(...kidsOf(
       h("h2", { id: "alarmTitle", text: "⏰ " + a.title }),
       h("p", { text: a.missed ? "Its timer ended while the page was closed." : a.repeat ? "Time's up. It'll ring again in " + (a.minutes % 60 === 0 ? plural(a.minutes / 60, "hour") : a.minutes + " min") + "." : "Time's up." }),
       h("div", { class: "btns" },
@@ -2028,7 +2030,7 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
           if (x) { x.endsAt = Date.now() + 5 * 60000; storeTimers(); render(true); renderTimers(); toast("I'll ring again in 5 minutes."); }
           else if (t) startTimer(t, 5, false);
           close(); } }),
-        t && t.status !== "complete" && !restingRepeatIn(t, tasks.values()) ? h("button", { class: "btn", type: "button", text: "Mark done", onclick: () => { if (a.repeat) stopTimer(a.id, true); markComplete(t); close(); } }) : null));
+        t && t.status !== "complete" && !restingRepeatIn(t, tasks.values()) ? h("button", { class: "btn", type: "button", text: "Mark done", onclick: () => { if (a.repeat) stopTimer(a.id, true); markComplete(t); close(); } }) : null)));
     el.hidden = false;
     el.querySelector(".btn.primary").focus({ preventScroll: true });
     if (!titleFlash) { let on = false; titleFlash = setInterval(() => { on = !on; document.title = on ? "⏰ " + a.title : baseTitle; }, 1000); }
@@ -2125,7 +2127,7 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
     if (open.length) kids.push(h("ul", { class: "tlist" }, open.map(t => todayRow(t, all))));
     else if (done.length) kids.push(h("div", { class: "empty", text: "All done for today. Nice work." }));
     if (done.length) kids.push(h("p", { class: "tsep", text: "Done today" }), h("ul", { class: "tlist" }, done.map(t => todayRow(t, all))));
-    $("todayView").replaceChildren(...kids);
+    $("todayView").replaceChildren(...kidsOf(...kids));
   }
 
   /* ---------- History: day, week, month, year ---------- */
@@ -2141,8 +2143,8 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
     return out;
   }
   function renderHistory() {
-    $("periods").replaceChildren(...PERIODS.map(([k, label]) => h("button", { class: "chip", type: "button", "aria-pressed": String(period === k),
-      onclick: () => { period = k; try { localStorage.setItem("gid.period", k); } catch (e) {} renderHistory(); } }, label)));
+    $("periods").replaceChildren(...kidsOf(...PERIODS.map(([k, label]) => h("button", { class: "chip", type: "button", "aria-pressed": String(period === k),
+      onclick: () => { period = k; try { localStorage.setItem("gid.period", k); } catch (e) {} renderHistory(); } }, label))));
     const start = periodStart(period).getTime();
     // Unfinished tasks belong to today, so anything left over from earlier days rolls forward (see GidLogic.dayOf).
     const nowTs = Date.now();
@@ -2151,7 +2153,7 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
     const mins = done.reduce((s, t) => s + (t.minutes || 0), 0), f = fmt(mins);
     const byPile = k => done.filter(t => t.pile === k).length;
     const areaCounts = AREAS.map(a => [a, done.filter(t => t.area === a).length]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
-    $("histTiles").replaceChildren(
+    $("histTiles").replaceChildren(...kidsOf(
       h("div", { class: "tile t-blue" }, h("span", { class: "eyebrow", text: "All tasks" }), h("b", { text: String(allIn.length) }),
         h("p", { text: left ? plural(left, "task") + " still to do" : allIn.length ? "Everything is done" : "Nothing added yet" })),
       h("div", { class: "tile t-mint" }, h("span", { class: "eyebrow", text: "Completed" }), h("b", { text: done.length + " of " + allIn.length }),
@@ -2161,7 +2163,7 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
       h("div", { class: "tile t-yellow" }, h("span", { class: "eyebrow", text: "Who did it" }),
         h("p", { text: byPile("agent") + " by the agent · " + byPile("together") + " together · " + byPile("me") + " by you" })),
       h("div", { class: "tile t-pink" }, h("span", { class: "eyebrow", text: "Life areas" }),
-        h("p", { text: areaCounts.length ? areaCounts.map(([a, n]) => a[0].toUpperCase() + a.slice(1) + " " + n).join(" · ") : "Nothing yet" })));
+        h("p", { text: areaCounts.length ? areaCounts.map(([a, n]) => a[0].toUpperCase() + a.slice(1) + " " + n).join(" · ") : "Nothing yet" }))));
     const bs = buckets(period, new Date(start));
     // Each column pairs all tasks (added or finished in that slot) with the ones completed in it.
     const inB = (ts, b) => ts >= b.from.getTime() && ts < b.to.getTime();
@@ -2173,10 +2175,10 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
     const ht = n => (n ? Math.max(4, Math.round(n / max * 82)) : 3) + "%";
     const bcol = (cls, n) => h("span", { class: "bcol" }, h("span", { class: "v", text: n ? String(n) : "" }), h("i", { class: cls, style: "height:" + ht(n) }));
     const chart = $("histChart"); chart.className = "chart p-" + period;
-    chart.replaceChildren(...bs.map(b => h("div", { class: "bar" + (b.all ? "" : " zero"), title: b.label + ": " + b.n + " completed of " + b.all },
+    chart.replaceChildren(...kidsOf(...bs.map(b => h("div", { class: "bar" + (b.all ? "" : " zero"), title: b.label + ": " + b.n + " completed of " + b.all },
       h("span", { class: "pair" }, bcol("all", b.all), bcol("fin", b.n)),
-      h("span", { class: "lbl", text: b.label }))));
-    if (!allIn.length) { $("histList").replaceChildren(h("div", { class: "empty", text: "Nothing added " + PERIODS.find(p => p[0] === period)[1].toLowerCase() + " yet. Tasks show up here with their status and stay forever." })); return; }
+      h("span", { class: "lbl", text: b.label })))));
+    if (!allIn.length) { $("histList").replaceChildren(...kidsOf(h("div", { class: "empty", text: "Nothing added " + PERIODS.find(p => p[0] === period)[1].toLowerCase() + " yet. Tasks show up here with their status and stay forever." }))); return; }
     const groups = new Map();
     // Every task, under the day it was finished (if complete) or added, in the same order as the piles above:
     // Agent does it, then We do it together, then Only I can do it, each in its own order. Unsorted ones last.
@@ -2190,14 +2192,14 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(t);
     }
-    $("histList").replaceChildren(...[...groups].map(([key, list]) => h("div", { class: "day" },
+    $("histList").replaceChildren(...kidsOf(...[...groups].map(([key, list]) => h("div", { class: "day" },
       h("div", { class: "day-hd" }, h("h3", { text: key }), h("span", { class: "count", text: list.filter(t => t.status === "complete").length + " of " + plural(list.length, "task") + " done" })),
       h("ul", null, list.map(t => h("li", { class: "p-" + (t.pile || "agent") + (t.status === "complete" ? " is-done" : "") },
         h("button", { type: "button", class: "hist-item", onclick: () => showTask(t.id) },
           h("span", { class: "title", text: t.title || t.text }),
           statusPill(t),
           t.area ? h("span", { class: "area", text: t.area }) : null,
-          t.minutes && t.status === "complete" ? h("span", { class: "mins", text: "+" + t.minutes + " min" }) : null)))))));
+          t.minutes && t.status === "complete" ? h("span", { class: "mins", text: "+" + t.minutes + " min" }) : null))))))));
   }
   /* ---------- Calendar reminders for tasks with a time ---------- */
   // Any task with a day and a clock time gets its own event in Google Calendar, with no guests.
@@ -2441,7 +2443,7 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
         h("span", { class: "muted", text: used == null ? (p.accepted ? "usage not reported" : "") : fmtTok(used) + " tokens, measured" }),
         u ? h("a", { href: u, target: "_blank", rel: "noopener", text: "Notion" }) : null);
     })));
-    if (tm.note) kids.push(h("p", { class: "note", text: tm.note }));
+    if (tm.note) kids.push(h("p", { class: tm.state === "checked" && !/Check these figures/.test(tm.note) ? "wrote" : "note", text: (tm.state === "checked" ? "Checker: " : "") + tm.note }));
     if (t.usage) kids.push(h("p", { class: "wrote", text: "Usage: " + usageLine(t.usage) }));
     const b = [];
     if ((tm.state === "stuck" || tm.state === "failed") && !teamBusy.has(t.id)) {
@@ -2880,7 +2882,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
       .map(x => ({ x, tot: (x.usage.helpers || 0) + (x.usage.sorter || 0) + (x.usage.doer || 0) + (x.usage.checker || 0) }))
       .sort((a, b) => b.tot - a.tot).slice(0, 5);
     const m = modeCfg();
-    panel.replaceChildren(
+    panel.replaceChildren(...kidsOf(
       h("div", { class: "ulimits" }, h("label", { for: "modeSel" }, "Mode", modeSel),
         h("span", { class: "hint inline", text: m.label + ": helpers up to " + m.searches + " searches and " + m.words + " words each" + (m.checkSkipSimple ? "; Checker skips simple items" : "") + "." })),
       h("div", { class: "ustats" },
@@ -2899,7 +2901,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
         sel("limDay", "Team tasks per day", "perDay", [0, 1, 2, 3, 5]),
         h("label", { for: "teamPause" }, pause, "Pause the team")),
       h("button", { class: "btn", type: "button", text: "Close", onclick: () => { usageOpen = false; renderUsage(); } }),
-      h("p", { class: "hint", text: "Effective tokens: output counts about 5×, cache reads about 0.1×, cache writes about 2× a regular input token. Helpers are measured; the Sorter, Doer and Checker are estimates (±20%), so totals show a range. These are this app's own counts: your real Claude usage is on claude.ai under Settings, Usage." }));
+      h("p", { class: "hint", text: "Effective tokens: output counts about 5×, cache reads about 0.1×, cache writes about 2× a regular input token. Helpers are measured; the Sorter, Doer and Checker are estimates (±20%), so totals show a range. These are this app's own counts: your real Claude usage is on claude.ai under Settings, Usage." })));
   }
 
   function redrawUsage(focusId) { renderUsage(true); const el = $(focusId); if (el) el.focus(); }
@@ -3195,14 +3197,14 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
   function renderNext() {
     const el = $("next"), t = pickNext();
     el.hidden = !t;
-    if (!t) { el.replaceChildren(); return; }
+    if (!t) { el.replaceChildren(...kidsOf()); return; }
     const late = t.time && (dueDays(t.due) < 0 || (dueDays(t.due) === 0 && t.time < two(new Date().getHours()) + ":" + two(new Date().getMinutes())));
     const due = late ? "Was due " + (dueDays(t.due) === 0 ? "at " + t.time : dueText(t.due).replace(/^Overdue by /, "") + " ago, " + t.time) + " and isn't done yet"
       : dueText(t.due) + (t.due && t.time ? ", " + t.time : "");
-    el.replaceChildren(
+    el.replaceChildren(...kidsOf(
       h("span", { class: "tagline", text: "Up next" }),
       h("div", { class: "what" }, h("b", { text: t.title || t.text }), h("span", { class: "why", text: (due ? due + ". " : "") + NEXT_WHY[t.status] })),
-      h("button", { class: "btn primary", type: "button", text: "Open it", onclick: () => showTask(t.id) }));
+      h("button", { class: "btn primary", type: "button", text: "Open it", onclick: () => showTask(t.id) })));
   }
   function showTask(id) {
     open = id; filter = "all"; setView("piles");
@@ -3350,15 +3352,15 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
     const reps = all.filter(t => isRepeatTask(t) && (t.status !== "complete" || t.repeatUntil >= today)).length;
     const opts = [["all", "All", all.length], ...AREAS.map(a => [a, a[0].toUpperCase() + a.slice(1), all.filter(t => t.area === a).length]),
       ["repeat", "↻ Repeating", reps]];
-    $("filters").replaceChildren(...opts.map(([k, label, n]) => h("button", { class: "chip", type: "button", "aria-pressed": String(filter === k),
-      onclick: () => { filter = k; try { localStorage.setItem("gid.filter", k); } catch (e) {} render(); } }, label, h("span", { class: "n", text: String(n) }))));
+    $("filters").replaceChildren(...kidsOf(...opts.map(([k, label, n]) => h("button", { class: "chip", type: "button", "aria-pressed": String(filter === k),
+      onclick: () => { filter = k; try { localStorage.setItem("gid.filter", k); } catch (e) {} render(); } }, label, h("span", { class: "n", text: String(n) })))));
   }
   function renderInbox() {
     const inbox = [...tasks.values()].filter(t => t.status === "inbox").sort((a, b) => a.num - b.num);
     const el = $("inbox"); el.hidden = !inbox.length;
-    el.replaceChildren(...inbox.map(t => h("span", { class: "tag", title: t.text },
+    el.replaceChildren(...kidsOf(...inbox.map(t => h("span", { class: "tag", title: t.text },
       h("span", { class: "tag-text", text: t.text }),
-      running ? null : h("button", { class: "x", type: "button", "aria-label": "Remove " + t.text, text: "×", onclick: () => remove(t) }))));
+      running ? null : h("button", { class: "x", type: "button", "aria-label": "Remove " + t.text, text: "×", onclick: () => remove(t) })))));
   }
   /* ---------- Your own order in each pile ---------- */
   // New tasks sit at the top in the usual order; once you move a task, its place is remembered. Finished tasks stay at the bottom.
@@ -3386,7 +3388,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
 
   function renderPiles() {
     const all = [...tasks.values()].filter(t => t.pile && inFilter(t));
-    $("piles").replaceChildren(...Object.entries(PILES).map(([key, p]) => {
+    $("piles").replaceChildren(...kidsOf(...Object.entries(PILES).map(([key, p]) => {
       // The piles show what's current: every open task (overdue ones too), and finished tasks only if
       // they're due today or later, or were finished today. Older finished tasks stay in What you got done.
       const inArea = pileSorted(key).filter(inFilter);
@@ -3406,7 +3408,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
         restingN ? h("p", { class: "rested", text: "↻ " + (restingN === 1 ? "1 repeating task is" : restingN + " repeating tasks are") + " done for today. Back tomorrow." }) : null,
         older ? h("button", { class: "older", type: "button", text: "See your earlier finished tasks ↓", title: "They're listed in What you got done, further down",
           onclick: () => document.querySelector(".history")?.scrollIntoView({ behavior: "smooth", block: "start" }) }) : null);
-    }));
+    })));
   }
   function okItem(t, approved) {
     const copyBtn = h("button", { class: "btn", type: "button", text: "Copy" });
@@ -3431,7 +3433,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
     out.push(list.length ? h("div", null, list.map(t => okItem(t, false)))
       : h("div", { class: "ok-empty", text: "Nothing needs your OK right now. Drafts that would go to someone else land here first." }));
     if (sent.length) out.push(h("div", { class: "ok-group", text: "Approved, ready for you to send" }), h("div", null, sent.map(t => okItem(t, true))));
-    $("okList").replaceChildren(...out);
+    $("okList").replaceChildren(...kidsOf(...out));
   }
   /* ---------- Events ---------- */
   const input = $("chatInput");
@@ -3522,8 +3524,8 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
     statusMsg = "Demo mode: look around, nothing here can be changed.";
     lastLine.sorter = "Sorted 13 sample tasks"; lastLine.doer = "Finished the sample work"; lastLine.checker = "Checked every sample task";
     const n = $("notice");
-    n.replaceChildren("You're looking at a read-only demo with made-up tasks. To add your own and let the helpers work, ",
-      h("a", { href: REPO, target: "_blank", rel: "noopener", text: "make your own copy on claude.ai" }), ".");
+    n.replaceChildren(...kidsOf("You're looking at a read-only demo with made-up tasks. To add your own and let the helpers work, ",
+      h("a", { href: REPO, target: "_blank", rel: "noopener", text: "make your own copy on claude.ai" }), "."));
     n.hidden = false;
     render(true);
   }

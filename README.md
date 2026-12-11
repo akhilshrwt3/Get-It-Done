@@ -18,9 +18,17 @@ The three piles:
 
 ## A look at the app
 
-![Get It Done: the greeting, add box, Up next, the three helpers and the three piles of task cards](docs/screenshot-board.png)
+![Get It Done: the greeting with the Notion, check-in and Team & usage chips, the add box, Up next, the three helpers, and the Today view with times, repeats, timers and a team suggestion](docs/screenshot-board.png)
 
-![Waiting for your OK with a Gmail draft, and What you got done with totals, the all-vs-completed chart and the day-by-day list](docs/screenshot-history.png)
+![Team & usage: the mode (Saver, Balanced, Best), tokens today and over 7 days, usage by section with measured helpers and estimated Sorter, Doer and Checker, the tasks that used the most, and the team limits](docs/screenshot-usage.png)
+
+<img src="docs/screenshot-team.png" alt="A finished team task: the Sorter's brief, two helpers marked Done with their measured tokens and Notion links, the Checker's note, the task's usage, and the combined report" width="380" align="right">
+
+**A finished team task.** The Sorter's brief, each helper's part with its measured tokens and a link to its Notion row, the Checker's note, the task's usage (helpers measured, the rest estimated ±20%), and the combined report with sources.
+
+<br clear="right">
+
+![Waiting for your OK with a Gmail draft and a team suggestion (Send to team or Quick Doer instead), and What you got done with the weekly review, totals, the chart and the day-by-day list](docs/screenshot-history.png)
 
 *Screenshots use made-up example tasks.*
 
