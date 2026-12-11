@@ -63,6 +63,17 @@ body{background-color:var(--sky);color:var(--ink);font:17px/1.5 var(--font);-web
 .usage .ustat span{font-size:12px;color:var(--muted);font-weight:700}
 .usage .ulimits{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
 .kind.team{background:#E6DEFC}
+.usage .uh{flex:1 0 100%;margin:6px 0 0;font:800 13px/1.2 var(--font);letter-spacing:.04em;text-transform:uppercase}
+.usage .ubars{flex:1 0 100%;display:grid;gap:6px}
+.usage .ubar{display:grid;grid-template-columns:80px minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.usage .ubar .ul{font-weight:800}
+.usage .ubar .ut{height:12px;border:2px solid var(--ink);border-radius:999px;overflow:hidden;background:var(--paper)}
+.usage .ubar .ut i{display:block;height:100%;background:#7B61FF}
+.usage .ubar .uv{font:700 13px/1 var(--mono);white-space:nowrap}
+.usage .utop{flex:1 0 100%;margin:0;padding-left:20px;font-size:14px;display:grid;gap:4px}
+.usage .hint.inline{flex:1 1 240px}
+.teamparts .muted{color:var(--muted);font-size:12px}
+@media (max-width:520px){.usage .ubar{grid-template-columns:70px minmax(0,1fr)}.usage .ubar .uv{grid-column:1/-1}}
 .teamparts{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
 .teamparts li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;border:2px solid var(--line, #ddd);border-radius:10px;padding:6px 10px;font-size:14px}
 .teamparts .pst{font:800 11px/1 var(--font);letter-spacing:.04em;text-transform:uppercase;padding:4px 7px;border-radius:999px;background:#eee;color:#333}
@@ -660,7 +671,7 @@ textarea.edit-field{min-height:220px;resize:vertical}
   // The page body in Notion is the agent's work for the task.
   function notionBody(t) { return String(t.result || "").replace(/</g, "‹").replace(/>/g, "›").trim(); }
   function nHash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + "." + s.length; }
-  const N_SCHEMA = `CREATE TABLE ("Task" TITLE, "Done" CHECKBOX, "Status" SELECT('New':gray, 'Sorted':gray, 'Doer working':blue, 'Checking':blue, 'Done by agent':green, 'Your turn':pink, 'Needs your OK':orange, 'Approved':yellow, 'Needs a look':red, 'Complete':green, 'Deleted in app':gray), "Pile" SELECT('Agent does it':yellow, 'We do it together':green, 'Only I can do it':pink), "Life area" SELECT('Work':blue, 'Home':brown, 'Family':purple, 'Money':green, 'Health':red), "Due" DATE, "Completed on" DATE, "Minutes saved" NUMBER, "You wrote" RICH_TEXT, "Your part" RICH_TEXT, "Calendar reminder" URL, "Gmail draft" URL, "Task no" NUMBER, "App ID" RICH_TEXT COMMENT 'Used by Get It Done to keep this row in sync. Please leave it as it is.')`;
+  const N_SCHEMA = `CREATE TABLE ("Task" TITLE, "Done" CHECKBOX, "Status" SELECT('New':gray, 'Sorted':gray, 'Doer working':blue, 'Checking':blue, 'Done by agent':green, 'Your turn':pink, 'Needs your OK':orange, 'Approved':yellow, 'Needs a look':red, 'Complete':green, 'Deleted in app':gray), "Pile" SELECT('Agent does it':yellow, 'We do it together':green, 'Only I can do it':pink), "Life area" SELECT('Work':blue, 'Home':brown, 'Family':purple, 'Money':green, 'Health':red), "Due" DATE, "Completed on" DATE, "Minutes saved" NUMBER, "You wrote" RICH_TEXT, "Your part" RICH_TEXT, "Calendar reminder" URL, "Gmail draft" URL, "Task no" NUMBER, "Sorter tokens (est.)" NUMBER, "Doer tokens (est.)" NUMBER, "Checker tokens (est.)" NUMBER, "Helper tokens (measured)" NUMBER, "Estimate margin ±20%" NUMBER, "App ID" RICH_TEXT COMMENT 'Used by Get It Done to keep this row in sync. Please leave it as it is.')`;
 
   /* Repeats: which weekdays a task repeats on (0 = Sunday … 6 = Saturday; empty or missing = every day). */
   const WEEKDAYS = [1, 2, 3, 4, 5], WEEKENDS = [0, 6];
@@ -836,7 +847,7 @@ textarea.edit-field{min-height:220px;resize:vertical}
   }
   function nSafe(u) { return safeLink(u, /(^|\.)notion\.(so|com)$/); }
   async function notionPush(t) {
-    const props = notionProps(t), sig = JSON.stringify(props), body = notionBody(t), bsig = nHash(body);
+    const props = Object.assign(notionProps(t), notionCfg && notionCfg.usageCols ? taskUsageProps(t) : {}), sig = JSON.stringify(props), body = notionBody(t), bsig = nHash(body);
     if (t.notionId && t.notionSig === sig && t.notionBody === bsig) return;
     let pid = t.notionId || "", url = t.notionUrl || "";
     if (!pid) {
@@ -921,7 +932,7 @@ textarea.edit-field{min-height:220px;resize:vertical}
       const ds = (str.match(/collection:\/\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/) || [])[1];
       const url = (str.match(/https:\/\/(?:app\.notion\.com|www\.notion\.so)\/[^\s"'\\?)<]+/) || [])[0] || "";
       if (!ds) throw { code: "no_database" };
-      notionCfg = { ds, url: nSafe(url), created: Date.now() };
+      notionCfg = { ds, url: nSafe(url), created: Date.now(), usageCols: true };
       await col.doc("_notion").set(notionCfg);
       toast("Notion database created. Copying your tasks now.");
       notionRetry();
@@ -1026,15 +1037,16 @@ due: the deadline as YYYY-MM-DD if the entry gives one (work out words like "Fri
 time: a clock time as HH:MM in 24-hour time if the entry gives one, including "at 3pm", "9:30", "after 8 pm" (20:00), "by 6pm" or "before noon" (12:00), otherwise "".
 repeat_until: if the entry says it repeats until a day ("daily till Friday", "every weekday until the 15th", "every day this week"), that last day as YYYY-MM-DD, otherwise "".
 repeat_days: with repeat_until, which days: "" for every day, "weekdays", "weekends", or day names like "mon,wed,fri".
+weight: "light" for a simple item (a reminder, a short checklist, a quick note), "heavy" for a big piece of work, otherwise "normal".
 team: true only for a big task that needs research with current facts or several separate parts (a market study, comparing many options, researching a trip). A small team of helpers would work on it in the background. Most tasks are false. Never true for the "me" pile.
 brief: when team is true, a brief for the team in 2 to 4 short sentences: the goal, the scope, what the finished result should contain and how to tell it's done well. Leave out personal details such as names, addresses, phone numbers or emails. Otherwise "".
 
 Entries:
 ${JSON.stringify(entries)}
 
-Reply with only a JSON array of objects like {"entry": "<id>", "title": "...", "pile": "agent", "area": "home", "due": "", "time": "", "repeat_until": "", "repeat_days": "", "team": false, "brief": ""}.`;
+Reply with only a JSON array of objects like {"entry": "<id>", "title": "...", "pile": "agent", "area": "home", "due": "", "time": "", "repeat_until": "", "repeat_days": "", "weight": "normal", "team": false, "brief": ""}.`;
     try {
-      const out = await sample.json(prompt, { modelTier: "quick", cache: false, signal: ctl.signal });
+      const out = await sample.json(prompt, Object.assign({}, modeCfg().sorter, { cache: false, signal: ctl.signal, role: "sorter", taskIds: list.map(t => t.id) }));
       if (!Array.isArray(out)) throw { code: "invalid_json" };
       let made = 0;
       for (const t of list) {
@@ -1046,6 +1058,7 @@ Reply with only a JSON array of objects like {"entry": "<id>", "title": "...", "
           target.pile = PILES[r.pile] ? r.pile : "together";
           target.area = AREAS.includes(r.area) ? r.area : "home";
           applySorterDates(target, r);
+          target.weight = ["light", "normal", "heavy"].includes(r.weight) ? r.weight : "normal";
           target.status = "queued";
           const brief = cleanText(r.brief, 800);
           if (r.team === true && brief && target.pile !== "me" && !target.quick && !target.repeatUntil) { target.teamBrief = brief; target.status = "team_suggest"; }
@@ -1089,7 +1102,7 @@ Reply with only a JSON object:
 (plus "email", "event" and/or "remove" only when they apply)
 your_part: what the person still has to do, in 1 to 3 short lines, or "" if nothing.
 ok_label: a 2 to 5 word name for the draft, like "Email to landlord", or "" if needs_ok is false.`;
-    const out = await sample.json(prompt, { cache: false, signal: ctl.signal });
+    const out = await sample.json(prompt, Object.assign({}, t.weight === "light" ? modeCfg().doLight : modeCfg().doNormal, { cache: false, signal: ctl.signal, role: "doer", taskIds: [t.id] }));
     const result = cleanText(out && out.result, 6000);
     if (!result) throw { code: "invalid_json" };
     const email = cleanEmail(out.email), event = cleanEvent(out.event), remove = cleanRemove(out.remove, cal.list);
@@ -1194,7 +1207,9 @@ Also set needs_ok to true if the result is meant to go to another person or a se
 
 Reply with only a JSON object: {"pass": true, "note": "", "needs_ok": false}
 If pass is false, note says in one or two sentences what to fix.`;
-    const out = await sample.json(prompt, { cache: false, signal: ctl.signal });
+    // Saver mode skips the Checker for simple items that go to nobody else.
+    if (modeCfg().checkSkipSimple && !work.email && !work.event && !work.remove && !work.needsOk && t.weight === "light") return { pass: true, note: "", needsOk: false, skipped: true };
+    const out = await sample.json(prompt, Object.assign({}, modeCfg().check, { cache: false, signal: ctl.signal, role: "checker", taskIds: [t.id] }));
     return { pass: !!(out && out.pass === true), note: cleanText(out && out.note, 400), needsOk: !!(out && out.needs_ok === true) };
   }
 
@@ -2377,22 +2392,36 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
     toast(ok === ids.length ? "Its reminder was removed from Google Calendar too." : "Some of its Calendar reminders couldn't be removed. Delete them in Google Calendar.");
   }
 
-  /* ---------- The team: Sorter → Doer → helpers → Checker ---------- */
+  /* ---------- The team: Sorter → Doer (manager) → helpers → Checker ---------- */
   // For big tasks the Sorter suggests the team and writes a brief; nothing starts until you click Send to team.
-  // The Doer (here in the app) splits the work into parts, makes one Notion row per part and starts one helper
-  // per part as a Claude scheduled task. Each helper writes its findings into its row and sets Status to Done.
-  // The app reads those flags; when every part is Done the Doer combines them and the Checker reviews the
-  // report against your task and the brief. Parts that need work go back to their helper once (your limit),
-  // then you get a Calendar pop-up. Helpers only research and write: nothing is sent, shared or published.
+  // The Doer, here in the app, splits the work into parts, makes one Notion row per part and starts one helper
+  // per part as a Claude scheduled task. Each helper writes its findings into its row, reports its measured
+  // usage there and sets Status to Done. The Doer reads those flags, checks each part is complete (free rules,
+  // no Claude) and sends an incomplete part back once. Then the Doer combines the parts into a report and the
+  // Checker reviews it, naming only the parts that need fixing (your fix-round limit). Those helpers redo their
+  // part, and the Checker updates only the affected sections. A free code check flags figures in the report
+  // that aren't in the findings. Then you get a Calendar pop-up. Helpers only research and write.
   const TEAM_DEF = { helpers: 2, fixRounds: 1, perDay: 2, paused: false };
   const teamCfg = () => Object.assign({}, TEAM_DEF, settings.team || {});
+  // Saver / Balanced / Best: which model answers each job, and how much each helper may do.
+  const MODES = {
+    saver:    { label: "Saver", sorter: { modelTier: "quick" }, doLight: { modelTier: "quick" }, doNormal: { modelTier: "quick" }, check: { modelTier: "default" }, checkSkipSimple: true,
+                plan: { modelTier: "quick" }, combine: { modelTier: "default" }, teamCheck: { modelTier: "default" }, searches: 2, words: 200 },
+    balanced: { label: "Balanced", sorter: { modelTier: "quick" }, doLight: { modelTier: "quick" }, doNormal: { modelTier: "default" }, check: { modelTier: "default" }, checkSkipSimple: false,
+                plan: { modelTier: "quick" }, combine: { modelTier: "default" }, teamCheck: { modelTier: "complex", effort: "low" }, searches: 3, words: 300 },
+    best:     { label: "Best", sorter: { modelTier: "quick" }, doLight: { modelTier: "default" }, doNormal: { modelTier: "complex", effort: "low" }, check: { modelTier: "default" }, checkSkipSimple: false,
+                plan: { modelTier: "default" }, combine: { modelTier: "complex", effort: "low" }, teamCheck: { modelTier: "complex", effort: "medium" }, searches: 5, words: 400 }
+  };
+  const modeKey = () => (MODES[settings.mode] ? settings.mode : "balanced");
+  const modeCfg = () => MODES[modeKey()];
   const RUNNING_STATES = new Set(["working", "fixing"]);
-  const P_SCHEMA = `CREATE TABLE ("Part" TITLE, "Status" SELECT('Assigned':gray, 'Done':green, 'Fix needed':orange, 'Failed':red), "Task" RICH_TEXT, "Task no" NUMBER, "Part no" NUMBER, "Round" NUMBER, "Fix note" RICH_TEXT, "App ID" RICH_TEXT COMMENT 'Used by Get It Done. Please leave it as it is.')`;
+  const USAGE_COLS = ["Requests", "Input tokens", "Cache writes", "Cache reads", "Output tokens"];
+  const P_SCHEMA = `CREATE TABLE ("Part" TITLE, "Status" SELECT('Assigned':gray, 'Done':green, 'Fix needed':orange, 'Failed':red), "Task" RICH_TEXT, "Task no" NUMBER, "Part no" NUMBER, "Round" NUMBER, "Fix note" RICH_TEXT, "Requests" NUMBER, "Input tokens" NUMBER, "Cache writes" NUMBER, "Cache reads" NUMBER, "Output tokens" NUMBER, "App ID" RICH_TEXT COMMENT 'Used by Get It Done. Please leave it as it is.')`;
   const teamBusy = new Set();
   let teamTimer = 0;
   function teamStateText(tm) {
     return ({ planning: "Doer planning", working: "helpers working", fixing: "fixing after review", combining: "Doer combining", checking: "Checker reviewing",
-      checked: "done and checked", concerns: "checked, with concerns", failed: "stopped", stuck: "taking too long" })[tm.state] || tm.state;
+      patching: "Checker updating the report", checked: "done and checked", concerns: "checked, with concerns", failed: "stopped", stuck: "taking too long" })[tm.state] || tm.state;
   }
   const teamToday = () => [...tasks.values()].filter(x => x.team && x.team.startedDay === ymd(new Date())).length;
   function teamButtons(t) {
@@ -2404,18 +2433,20 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
     if (t.status === "team_suggest") return h("div", { class: "block" }, h("span", { class: "eyebrow", text: "The Sorter suggests the team" }),
       h("p", { class: "yours", text: t.teamBrief || "" }), h("div", { class: "btns" }, teamButtons(t)));
     const tm = t.team; if (!tm) return null;
-    const pst = p => p.status === "Done" ? ["Done", "done"] : p.status === "Fix needed" ? ["Fixing", "fix"] : p.status === "Failed" ? ["Failed", "bad"] : ["Working", ""];
+    const pst = p => p.accepted ? ["Done", "done"] : p.status === "Fix needed" ? ["Fixing", "fix"] : p.status === "Failed" ? ["Failed", "bad"] : p.status === "Done" ? ["Checking", ""] : ["Working", ""];
     const kids = [h("span", { class: "eyebrow", text: "Team · " + teamStateText(tm) }), h("p", { class: "wrote", text: "Brief: " + (tm.brief || "") })];
     if (tm.parts && tm.parts.length) kids.push(h("ul", { class: "teamparts" }, tm.parts.map(p => {
-      const [l, c] = pst(p), u = nSafe(p.url);
+      const [l, c] = pst(p), u = nSafe(p.url), used = partUsage(p);
       return h("li", null, h("span", { class: "pst " + c, text: l }), h("span", { text: "Helper " + p.no + ": " + p.title }),
+        h("span", { class: "muted", text: used == null ? (p.accepted ? "usage not reported" : "") : fmtTok(used) + " tokens, measured" }),
         u ? h("a", { href: u, target: "_blank", rel: "noopener", text: "Notion" }) : null);
     })));
     if (tm.note) kids.push(h("p", { class: "note", text: tm.note }));
+    if (t.usage) kids.push(h("p", { class: "wrote", text: "Usage: " + usageLine(t.usage) }));
     const b = [];
     if ((tm.state === "stuck" || tm.state === "failed") && !teamBusy.has(t.id)) {
       b.push(h("button", { class: "btn primary", type: "button", text: "Ask the helpers again", onclick: () => teamRetry(t) }));
-      b.push(h("button", { class: "btn", type: "button", text: "Stop the team", onclick: () => teamStop(t) }));
+      if (tm.state === "stuck") b.push(h("button", { class: "btn", type: "button", text: "Stop the team", onclick: () => teamStop(t) }));
     } else if (RUNNING_STATES.has(tm.state)) b.push(h("button", { class: "btn", type: "button", text: "Stop the team", onclick: () => teamStop(t) }));
     if (b.length) kids.push(h("div", { class: "btns" }, b));
     return h("div", { class: "block" }, kids);
@@ -2428,18 +2459,19 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
     if (!env) throw { code: "no_environment" };
     saveSettings({ teamEnv: env }); return env;
   }
+  const dsFrom = str => (str.match(/collection:\/\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/) || [])[1];
+  const nUrlFrom = str => (str.match(/https:\/\/(?:app\.notion\.com|www\.notion\.so)\/[^\s"'\\?)<]+/) || [])[0] || "";
   async function partsDb() {
-    if (notionCfg.parts && notionCfg.parts.ds) return notionCfg.parts;
+    if (notionCfg.parts && notionCfg.parts.ds && notionCfg.parts.v === 2) return notionCfg.parts;
     const { str } = nParse(await mcp.callTool("Notion", "notion-create-database", { title: "Get It Done · Team work",
-      description: "One row per helper's part of a team task in the Get It Done app. Helpers write their findings in their row.", schema: P_SCHEMA }));
-    const ds = (str.match(/collection:\/\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/) || [])[1];
-    const url = (str.match(/https:\/\/(?:app\.notion\.com|www\.notion\.so)\/[^\s"'\\?)<]+/) || [])[0] || "";
-    if (!ds) throw { code: "no_database" };
-    notionCfg = Object.assign({}, notionCfg, { parts: { ds, url: nSafe(url) } });
+      description: "One row per helper's part of a team task in the Get It Done app. Helpers write their findings and their measured usage in their row.", schema: P_SCHEMA }));
+    const ds = dsFrom(str); if (!ds) throw { code: "no_database" };
+    notionCfg = Object.assign({}, notionCfg, { parts: { ds, url: nSafe(nUrlFrom(str)), v: 2 } });
     await col.doc("_notion").set(notionCfg);
     return notionCfg.parts;
   }
   function helperPrompt(t, p, n) {
+    const m = modeCfg();
     return `You are a helper on the "Get It Done" team, working on your own on one part of a bigger task. Nobody is watching, so don't ask questions: do the work.
 
 Your part (${p.no} of ${n}): ${p.title}
@@ -2447,10 +2479,11 @@ What to find out and write: ${p.ask}
 The whole task, for context only: ${t.team.brief}
 
 Steps:
-1. Research your part. Use web search for current facts and figures, and prefer reliable sources (government, industry bodies, established news and research).
+1. Research your part with at most ${m.searches} web searches. Prefer reliable sources (government, industry bodies, established news and research). Stop as soon as you have enough.
 2. Write your findings into the body of this Notion page, replacing what is there: ${p.url}
-   Use short sections and "- " bullets, under 700 words. Give each figure with its date. End with a "Sources" list of links.
-3. Set that page's "Status" property to "Done". If you really cannot do your part, write why in the page and set "Status" to "Failed".
+   Be as short as your part allows and never more than ${m.words} words. Use "- " bullets. Give each figure with its date. End with a line "Sources" followed by the links you used.
+3. Read this session's measured token usage (the explain-usage skill gives the measured totals) and write the totals into the page's number properties "Requests", "Input tokens", "Cache writes", "Cache reads" and "Output tokens". Never estimate or guess these: if you can't read measured usage, leave them empty.
+4. Set the page's "Status" property to "Done". If you really cannot do your part, write why in the page and set "Status" to "Failed".
 
 Rules you must follow:
 - Search the web with topic words only. Never put a person's name, email, phone number, address or any other personal detail into a search.
@@ -2466,22 +2499,22 @@ Rules you must follow:
     if (cfg.paused) { toast("The team is paused. Turn it back on in Team & usage."); return; }
     if (teamToday() >= cfg.perDay) { toast("You've used today's " + plural(cfg.perDay, "team task") + ". Send it tomorrow, or change the limit in Team & usage."); return; }
     teamBusy.add(t.id);
-    t.status = "team"; t.team = { brief: t.teamBrief, state: "planning", parts: [], round: 0, startedDay: ymd(new Date()), startedAt: Date.now() };
+    t.status = "team"; t.team = { brief: t.teamBrief, state: "planning", parts: [], round: 0, startedDay: ymd(new Date()), startedAt: Date.now(), mode: modeKey() };
     save(t); countUse("team"); helperStart("doer", t, "Planning the team: " + t.title);
     try {
       const plan = await sample.json(
-`You are the Doer, the lead of a small research and writing team in a personal to-do helper. Split the task below into at most ${cfg.helpers} separate parts, one per helper. Each helper works alone in the background with web search and writes its findings; you will combine them later.
+`You are the Doer, the manager of a small research and writing team in a personal to-do helper. Split the task below into at most ${cfg.helpers} separate parts, one per helper. Each helper works alone in the background with a few web searches and writes a short summary of findings; you will combine them later.
 
 Task: ${JSON.stringify(t.title)}
 Brief from the Sorter: ${JSON.stringify(t.team.brief)}
 
 Rules:
 - Use fewer parts if the task is small. Parts must not overlap.
-- Each part's "ask" says exactly what to find out or write, in 1 to 3 sentences, with the scope (place, time period, which figures).
+- Each part's "ask" says exactly what to find out, in 1 to 2 sentences, with the scope (place, time period, which figures).
 - Leave out personal details such as names, addresses, phone numbers or emails.
 
-Reply with only a JSON object: {"parts": [{"title": "short name", "ask": "..."}]}`, { cache: false });
-      const parts = (Array.isArray(plan && plan.parts) ? plan.parts : []).map(x => ({ title: cleanText(x && x.title, 80), ask: cleanText(x && x.ask, 600) }))
+Reply with only a JSON object: {"parts": [{"title": "short name", "ask": "..."}]}`, Object.assign({}, modeCfg().plan, { cache: false, role: "doer", taskIds: [t.id] }));
+      const parts = (Array.isArray(plan && plan.parts) ? plan.parts : []).map(x => ({ title: cleanText(x && x.title, 80), ask: cleanText(x && x.ask, 500) }))
         .filter(x => x.title && x.ask).slice(0, Math.max(1, Math.min(4, cfg.helpers)));
       if (!parts.length) throw { code: "no_plan" };
       const pdb = await partsDb(), env = await teamEnv();
@@ -2491,7 +2524,7 @@ Reply with only a JSON object: {"parts": [{"title": "short name", "ask": "..."}]
           content: "Waiting for helper " + (i + 1) + ".\n\nWhat to find out: " + x.ask };
         const ref = nPageRef(await mcp.callTool("Notion", "notion-create-pages", { parent: { data_source_id: pdb.ds }, pages: [page], allow_async: false }));
         if (!ref.pid) throw { code: "no_page_id" };
-        t.team.parts.push({ no: i + 1, title: x.title, ask: x.ask, pid: ref.pid, url: nSafe(ref.url) || ref.url, status: "Assigned", trig: "" });
+        t.team.parts.push({ no: i + 1, title: x.title, ask: x.ask, pid: ref.pid, url: nSafe(ref.url) || ref.url, status: "Assigned", trig: "", runs: 0, redo: 0, accepted: false, usage: {} });
       }
       save(t);
       for (const p of t.team.parts) {
@@ -2499,8 +2532,7 @@ Reply with only a JSON object: {"parts": [{"title": "short name", "ask": "..."}]
           prompt: helperPrompt(t, p, t.team.parts.length), initiation: "human_request", environment_id: env, notifications: {} });
         p.trig = trigIdOf(r);
         if (!p.trig) throw { code: "no_trigger" };
-        await mcp.callTool("Claude Code Remote", "fire_trigger", { trigger_id: p.trig });
-        countUse("helpers");
+        await fireHelper(p, "");
       }
       t.team.state = "working"; t.team.workingSince = Date.now(); save(t);
       toast(plural(t.team.parts.length, "helper") + " started on #" + pad(t.num) + ". You'll get a Calendar pop-up when it's done and checked.");
@@ -2510,16 +2542,31 @@ Reply with only a JSON object: {"parts": [{"title": "short name", "ask": "..."}]
         : e && e.code === "no_environment" ? "Couldn't find where to run the helpers. Open claude.ai/code once, then try again."
         : e && (e.code === "no_trigger" || e.code === "no_page_id" || e.code === "no_database") ? "Couldn't set up the helpers. Try again."
         : e && e.code ? mcpMessage(e, "the team") : "Couldn't start the team. Try again.";
-      // Helpers already started keep their Notion rows; anything not started is put back as a suggestion.
       if (t.team && t.team.parts.some(p => p.trig)) { t.team.state = "stuck"; t.team.note = why; }
       else { t.status = "team_suggest"; t.team = null; }
       save(t); toast(why);
     } finally { teamBusy.delete(t.id); helperEnd("doer", t, "Planned #" + pad(t.num)); }
   }
+  async function fireHelper(p, text) {
+    await mcp.callTool("Claude Code Remote", "fire_trigger", text ? { trigger_id: p.trig, text } : { trigger_id: p.trig });
+    p.runs = (p.runs || 0) + 1; p.accepted = false; countUse("helpers");
+  }
+  // Measured usage a helper wrote into its row, weighted the way usage is metered:
+  // cache reads about 0.1×, cache writes about 2×, output about 5× a regular input token.
+  function rowUsage(r) {
+    const v = USAGE_COLS.map(k => r[k]);
+    if (v.every(x => x === null || x === undefined || x === "")) return null;
+    const [req, inp, cw, cr, out] = v.map(x => Math.max(0, Number(x) || 0));
+    return { req, inp, cw, cr, out, eff: Math.round(inp + 2 * cw + 0.1 * cr + 5 * out) };
+  }
+  function partUsage(p) {
+    const runs = Object.values(p.usage || {}).filter(Boolean);
+    return runs.length ? runs.reduce((a, u) => a + (u.eff || 0), 0) : null;
+  }
   async function partRows(t) {
     const pdb = notionCfg && notionCfg.parts; if (!pdb) return [];
     const { obj } = nParse(await mcp.callTool("Notion", "notion-query-data-sources", { data: { mode: "rows", data_source_url: "collection://" + pdb.ds, limit: 20,
-      filter_properties: ["Part no", "Status", "Round"],
+      filter_properties: ["Part no", "Status", "Round", ...USAGE_COLS],
       filter: { type: "group", operator: "and", filters: [{ type: "property", property: "App ID", propertyType: "text", operator: "string_is", value: { type: "exact", value: t.id } }] } } }));
     return ((obj && (obj.results || obj.rows)) || []).filter(r => r && typeof r === "object");
   }
@@ -2527,7 +2574,16 @@ Reply with only a JSON object: {"parts": [{"title": "short name", "ask": "..."}]
     const { obj, str } = nParse(await mcp.callTool("Notion", "notion-fetch", { id: p.pid }));
     let txt = obj && typeof obj.text === "string" ? obj.text : str;
     const m = txt.match(/<content>([\s\S]*?)<\/content>/); if (m) txt = m[1];
-    return txt.replace(/<[^>]{1,200}>/g, " ").replace(/[ \t]+\n/g, "\n").trim().slice(0, 9000);
+    return txt.replace(/<[^>]{1,200}>/g, " ").replace(/[ \t]+\n/g, "\n").trim().slice(0, 6000);
+  }
+  // The Doer's free completeness check on a finished part: no Claude involved.
+  function partProblem(text, words) {
+    if (!text || /^Waiting for helper/i.test(text) || text.split(/\s+/).length < 20) return "Your page is empty or still has the placeholder. Write your findings into it.";
+    const n = text.split(/\s+/).filter(Boolean).length;
+    if (n > Math.round(words * 1.25) + 40) return "Your findings are about " + n + " words; keep them under " + words + " words.";
+    if (!/sources/i.test(text) || !/https?:\/\//.test(text)) return "Add a \"Sources\" line with the links you used.";
+    if (/\d/.test(text) && !/\b(19|20)\d\d\b/.test(text)) return "Give each figure with its date (at least the year).";
+    return "";
   }
   function teamWatchSoon(ms) { clearTimeout(teamTimer); teamTimer = setTimeout(teamWatch, ms); }
   async function teamWatch() {
@@ -2537,97 +2593,160 @@ Reply with only a JSON object: {"parts": [{"title": "short name", "ask": "..."}]
       if (teamBusy.has(t.id)) continue;
       const tm = t.team;
       if (tm.state === "planning" && Date.now() - tm.startedAt > 10 * 60000) { t.status = "team_suggest"; t.team = null; save(t); continue; }
-      // Combining or checking cut short (the page was reloaded): pick it up again.
-      if (tm.state === "combining" || tm.state === "checking") { finishTeam(t); continue; }
+      // Combining, checking or patching cut short (the page was reloaded): pick it up again.
+      if (tm.state === "combining" || tm.state === "checking" || tm.state === "patching") { teamNext(t); continue; }
       if (!RUNNING_STATES.has(tm.state)) continue;
+      teamBusy.add(t.id);
+      let handoff = false;
       try {
-        const rows = await partRows(t);
+        const rows = await partRows(t), words = MODES[tm.mode || "balanced"].words;
         let changed = false;
         for (const r of rows) {
           const p = tm.parts.find(x => x.no === Number(r["Part no"])); if (!p) continue;
-          const st = String(r.Status || ""); if (st && st !== p.status) { p.status = st; changed = true; }
+          const st = String(r.Status || "");
+          if (st && st !== p.status) { p.status = st; changed = true; }
+          if (st !== "Done" || p.accepted) continue;
+          // A part just finished: record its measured usage, read it once, and check it's complete.
+          p.usage = Object.assign({}, p.usage, { ["run" + p.runs]: rowUsage(r) });
+          const text = await partText(p), problem = partProblem(text, words);
+          if (problem && !p.redo) {
+            p.redo = 1; p.status = "Fix needed";
+            await mcp.callTool("Notion", "notion-update-page", { page_id: p.pid, command: "update_properties", properties: { "Status": "Fix needed", "Fix note": problem } });
+            await fireHelper(p, "The team manager sent your part back because it isn't complete yet: " + problem + "\nRead your page, finish it, update the page, report your usage again and set \"Status\" to \"Done\". The same rules apply.");
+          } else { p.text = text; p.accepted = true; if (problem) p.note = problem; }
+          changed = true;
         }
-        const all = tm.parts.length && tm.parts.every(p => p.status === "Done");
-        if (changed) save(t);
-        if (all) { finishTeam(t); continue; }
-        if (tm.parts.some(p => p.status === "Failed")) { tm.state = "failed"; tm.note = "A helper couldn't do its part. Read its Notion row, then ask the helpers again or stop the team."; save(t); continue; }
-        if (Date.now() - (tm.workingSince || tm.startedAt) > 90 * 60000) { tm.state = "stuck"; tm.note = "The helpers are taking longer than 90 minutes."; save(t); }
+        if (changed) { addTaskUsage(t, "helpers", null); save(t); }
+        if (tm.parts.length && tm.parts.every(p => p.accepted)) { handoff = true; continue; }
+        if (tm.parts.some(p => p.status === "Failed")) { tm.state = "failed"; tm.note = "A helper couldn't do its part. Read its Notion row, then ask the helpers again."; save(t); }
+        else if (Date.now() - (tm.workingSince || tm.startedAt) > 90 * 60000) { tm.state = "stuck"; tm.note = "The helpers are taking longer than 90 minutes."; save(t); }
       } catch (e) { /* Tried again on the next round. */ }
+      finally { teamBusy.delete(t.id); if (handoff) teamNext(t); }
     }
     if ([...tasks.values()].some(x => x.status === "team" && x.team && RUNNING_STATES.has(x.team.state))) teamWatchSoon(60000);
   }
-  async function finishTeam(t) {
+  const renderReport = rep => (rep.sections || []).map(s => s.title + "\n" + s.text).join("\n\n") + (rep.sources && rep.sources.length ? "\n\nSources\n" + rep.sources.map(x => "- " + x).join("\n") : "");
+  function cleanSections(v) {
+    return (Array.isArray(v) ? v : []).map(x => ({ title: cleanText(x && x.title, 80), text: cleanText(x && x.text, 3000) })).filter(x => x.title && x.text).slice(0, 12);
+  }
+  // Free code check: every figure in the report should appear in the helpers' findings.
+  function unmatchedFigures(report, found) {
+    const norm = s => s.replace(/(\d),(?=\d)/g, "$1");
+    const src = norm(found.map(f => f.findings || "").join(" "));
+    const nums = [...new Set((norm(report).match(/\d+(?:\.\d+)?%?/g) || []).filter(n => n.replace(/\D/g, "").length >= 2))];
+    return nums.filter(n => !src.includes(n.replace(/%$/, "")));
+  }
+  // What happens next once every part is in: combine and review, or (after a fix) update the fixed sections.
+  async function teamNext(t) {
     if (teamBusy.has(t.id)) return;
     teamBusy.add(t.id);
-    const tm = t.team, cfg = teamCfg();
+    const tm = t.team, cfg = teamCfg(), m = MODES[tm.mode || "balanced"];
+    const found = tm.parts.map(p => ({ part: p.no, title: p.title, ask: p.ask, findings: p.text || "" }));
     try {
-      tm.state = "combining"; save(t); helperStart("doer", t, "Combining the team's work: " + t.title);
-      const found = [];
-      for (const p of tm.parts) found.push({ part: p.no, title: p.title, ask: p.ask, findings: await partText(p) });
-      const out = await sample.json(
-`You are the Doer, lead of a small team in a personal to-do helper. Your helpers each researched one part of the task below. Combine their findings into one clear report.
+      if (!tm.report || tm.state === "combining") {
+        tm.state = "combining"; save(t); helperStart("doer", t, "Combining the team's work: " + t.title);
+        const out = await sample.json(
+`You are the Doer, manager of a small team in a personal to-do helper. Your helpers each researched one part of the task below. Combine their findings into one clear report.
 
 Task: ${JSON.stringify(t.title)}
 What the person typed: ${JSON.stringify(t.text)}
 Brief from the Sorter: ${JSON.stringify(tm.brief)}
-${tm.combineFix ? "The Checker asked you to fix this in the report: " + tm.combineFix + "\n" : ""}
-The helpers' findings:
-${JSON.stringify(found)}
+The helpers' findings: ${JSON.stringify(found)}
 
 Rules:
-- Plain text only: short sections with a title line each, "- " bullets, no markdown symbols like # or **. Under 1200 words.
-- Keep figures with their dates. Don't add facts that aren't in the findings. Note where helpers disagree or something is missing.
-- End with a "Sources" list built from the helpers' sources.
+- One section per main point, each with a short title and plain-text body ("- " bullets are fine, no other markdown). Under ${m.words * tm.parts.length + 150} words in all.
+- Keep figures exactly as the helpers gave them, with their dates. Don't add facts that aren't in the findings. Note where helpers disagree or something is missing.
+- "sources": the helpers' source links.
 - Leave out personal details such as names, addresses, phone numbers or emails.
 
-Reply with only a JSON object: {"report": "...", "your_part": "what the person may still want to do, 1 to 2 lines, or \\"\\"", "minutes_saved": 60}`, { cache: false });
-      helperEnd("doer", t, "Combined #" + pad(t.num));
-      const report = cleanText(out && out.report, 12000);
-      if (!report) throw { code: "invalid_json" };
-      tm.state = "checking"; save(t); helperStart("checker", t, "Reviewing the team's report: " + t.title);
-      const chk = await sample.json(
+Reply with only a JSON object: {"sections": [{"title": "...", "text": "..."}], "sources": ["https://..."], "your_part": "what the person may still want to do, or \\"\\"", "minutes_saved": 60}`,
+          Object.assign({}, m.combine, { cache: false, role: "doer", taskIds: [t.id] }));
+        helperEnd("doer", t, "Combined #" + pad(t.num));
+        const sections = cleanSections(out && out.sections);
+        if (!sections.length) throw { code: "invalid_json" };
+        tm.report = { sections, sources: (Array.isArray(out.sources) ? out.sources : []).map(x => cleanText(x, 300)).filter(x => /^https?:\/\//.test(x)).slice(0, 20) };
+        tm.yourPart = cleanText(out.your_part, 600); tm.minutes = Math.max(0, Math.min(600, Math.round(Number(out.minutes_saved) || 0)));
+        tm.state = "checking"; save(t);
+      }
+      if (tm.state === "checking") {
+        helperStart("checker", t, "Reviewing the team's report: " + t.title);
+        const chk = await sample.json(
 `You are the Checker in a personal to-do helper. Review the team's report before it goes to the person.
 
 Task: ${JSON.stringify(t.title)}
 What the person typed: ${JSON.stringify(t.text)}
 Brief the Sorter gave the team: ${JSON.stringify(tm.brief)}
 The helpers' parts and findings: ${JSON.stringify(found)}
-The combined report: ${JSON.stringify(report)}
+The Doer's report: ${JSON.stringify(tm.report)}
 
 Check:
 - Does the report do what the person asked and what the brief says, with nothing important missing?
 - Is every figure backed by the findings, with a date and a source?
-- Privacy: does it contain any personal details (names of private people, emails, phone numbers, addresses)? That is a fail.
+- Privacy: does it contain personal details (names of private people, emails, phone numbers, addresses)? That is a fail.
 
 Reply with only a JSON object: {"pass": true, "note": "one short sentence for the person", "fixes": [{"part": 1, "fix": "what that helper must fix"}], "report_fix": ""}
-Use "fixes" for problems in a helper's findings (by part number) and "report_fix" for problems only in how the report was put together. Both empty when pass is true.`, { cache: false });
-      helperEnd("checker", t, "Checked #" + pad(t.num));
-      const fixes = (Array.isArray(chk && chk.fixes) ? chk.fixes : []).map(f => ({ no: Number(f && f.part), fix: cleanText(f && f.fix, 500) })).filter(f => f.fix && tm.parts.some(p => p.no === f.no));
-      const rfix = cleanText(chk && chk.report_fix, 500), pass = !!(chk && chk.pass === true);
-      if (!pass && (tm.round || 0) < cfg.fixRounds && (fixes.length || rfix)) {
-        tm.round = (tm.round || 0) + 1; tm.note = "The Checker sent it back: " + (cleanText(chk.note, 300) || "some parts need fixing.");
-        if (fixes.length) {
-          for (const f of fixes) {
-            const p = tm.parts.find(x => x.no === f.no);
-            await mcp.callTool("Notion", "notion-update-page", { page_id: p.pid, command: "update_properties", properties: { "Status": "Fix needed", "Fix note": f.fix, "Round": tm.round } });
-            await mcp.callTool("Claude Code Remote", "fire_trigger", { trigger_id: p.trig,
-              text: "This is a fix round. You already wrote this part once, in the same Notion page. The Checker sent it back: " + f.fix + "\nRead the page, fix what the Checker asked, update the page, and set \"Status\" to \"Done\" again. The same rules apply." });
-            p.status = "Fix needed"; countUse("helpers");
+"fixes": problems in a helper's findings, by part number. "report_fix": problems only in how the report was put together. Both empty when pass is true.`,
+          Object.assign({}, m.teamCheck, { cache: false, role: "checker", taskIds: [t.id] }));
+        helperEnd("checker", t, "Checked #" + pad(t.num));
+        const fixes = (Array.isArray(chk && chk.fixes) ? chk.fixes : []).map(f => ({ no: Number(f && f.part), fix: cleanText(f && f.fix, 400) })).filter(f => f.fix && tm.parts.some(p => p.no === f.no));
+        const rfix = cleanText(chk && chk.report_fix, 400), pass = !!(chk && chk.pass === true);
+        tm.checkNote = cleanText(chk && chk.note, 300);
+        if (!pass && (tm.round || 0) < cfg.fixRounds && (fixes.length || rfix)) {
+          tm.round = (tm.round || 0) + 1; tm.fixes = fixes; tm.reportFix = rfix;
+          tm.note = "The Checker sent it back: " + (tm.checkNote || "some parts need fixing.");
+          if (fixes.length) {
+            for (const f of fixes) {
+              const p = tm.parts.find(x => x.no === f.no);
+              await mcp.callTool("Notion", "notion-update-page", { page_id: p.pid, command: "update_properties", properties: { "Status": "Fix needed", "Fix note": f.fix, "Round": tm.round } });
+              p.status = "Fix needed"; p.redo = 1;
+              await fireHelper(p, "This is a fix round. The Checker sent your part back: " + f.fix + "\nRead your page, fix what the Checker asked, update the page, report this session's usage and set \"Status\" to \"Done\" again. The same rules apply.");
+            }
+            tm.state = "fixing"; tm.workingSince = Date.now(); save(t); teamWatchSoon(60000);
+            return;
           }
-          tm.state = "fixing"; tm.workingSince = Date.now(); tm.combineFix = rfix; save(t); teamWatchSoon(60000);
-        } else { tm.combineFix = rfix; save(t); teamBusy.delete(t.id); return finishTeam(t); }
-        return;
+          tm.state = "patching"; save(t);
+        } else return finishTeam(t, pass, pass ? tm.checkNote : (tm.checkNote || rfix || "see the report."));
       }
-      const minutes = Math.max(0, Math.min(600, Math.round(Number(out.minutes_saved) || 0)));
-      Object.assign(t, { result: report, yourPart: cleanText(out.your_part, 600), finishedAt: Date.now() });
-      if (!t.minutesEdited) t.minutes = minutes;
-      if (pass) { tm.state = "checked"; tm.note = cleanText(chk.note, 300); t.status = t.pile === "agent" ? "done" : "your_turn"; }
-      else { tm.state = "concerns"; tm.note = "The Checker still has concerns: " + (cleanText(chk.note, 300) || rfix || "see the report."); t.status = "flagged"; t.note = tm.note; }
-      save(t); teamNotify(t, pass);
+      if (tm.state === "fixing" || tm.state === "patching") {
+        // Only the fixed parts and the report go back to the Checker, and only changed sections come back.
+        tm.state = "patching"; save(t); helperStart("checker", t, "Updating the report: " + t.title);
+        const fixed = (tm.fixes || []).map(f => found.find(x => x.part === f.no) && Object.assign({}, found.find(x => x.part === f.no), { what_was_wrong: f.fix }));
+        const out = await sample.json(
+`You are the Checker in a personal to-do helper. You sent parts of the team's report back for fixes. Update only the sections of the report that these fixes affect.
+
+Task: ${JSON.stringify(t.title)}
+The current report: ${JSON.stringify(tm.report)}
+${fixed.length ? "The fixed parts, with their new findings: " + JSON.stringify(fixed) : ""}
+${tm.reportFix ? "Fix in how the report was put together: " + tm.reportFix : ""}
+
+Rules: keep figures exactly as the findings give them, with dates. Don't add facts that aren't in the findings. Leave out personal details.
+Reply with only a JSON object: {"sections": [{"title": "exact title of a section to replace, or a new title to add", "text": "..."}], "sources_add": ["https://..."], "pass": true, "note": "one short sentence for the person"}`,
+          Object.assign({}, m.teamCheck, { cache: false, role: "checker", taskIds: [t.id] }));
+        helperEnd("checker", t, "Updated #" + pad(t.num));
+        for (const s of cleanSections(out && out.sections)) {
+          const i = tm.report.sections.findIndex(x => x.title.toLowerCase() === s.title.toLowerCase());
+          if (i >= 0) tm.report.sections[i] = s; else tm.report.sections.push(s);
+        }
+        for (const u of (Array.isArray(out && out.sources_add) ? out.sources_add : []).map(x => cleanText(x, 300)).filter(x => /^https?:\/\//.test(x)))
+          if (!tm.report.sources.includes(u)) tm.report.sources.push(u);
+        const pass = !!(out && out.pass === true);
+        return finishTeam(t, pass, cleanText(out && out.note, 300) || tm.checkNote);
+      }
     } catch (e) {
       helperEnd("doer", t, ""); helperEnd("checker", t, "");
       tm.state = "stuck"; tm.note = "Couldn't finish combining or checking: " + (e && e.code ? mcpMessage(e, "Claude") : "try again."); save(t);
     } finally { teamBusy.delete(t.id); render(); }
+  }
+  function finishTeam(t, pass, note) {
+    const tm = t.team, found = tm.parts.map(p => ({ findings: p.text || "" }));
+    const report = renderReport(tm.report), odd = unmatchedFigures(report, found);
+    Object.assign(t, { result: report.slice(0, 14000), yourPart: tm.yourPart || "", finishedAt: Date.now() });
+    if (!t.minutesEdited) t.minutes = tm.minutes || 0;
+    const extra = odd.length ? " Check these figures, which aren't in the helpers' findings: " + odd.slice(0, 8).join(", ") + "." : "";
+    if (pass) { tm.state = "checked"; tm.note = (note || "") + extra; t.status = t.pile === "agent" ? "done" : "your_turn"; }
+    else { tm.state = "concerns"; tm.note = "The Checker still has concerns: " + (note || "see the report.") + extra; t.status = "flagged"; t.note = tm.note; }
+    addTaskUsage(t, "helpers", null);
+    save(t); teamNotify(t, pass && !odd.length);
   }
   async function teamNotify(t, pass) {
     const msg = (pass ? "Done and checked: " : "Needs a look: ") + t.title;
@@ -2646,9 +2765,9 @@ Use "fixes" for problems in a helper's findings (by part number) and "report_fix
     if (!tm.parts.length || tm.parts.some(p => !p.trig)) { t.status = "team_suggest"; t.team = null; save(t); toast("Back as a suggestion. Click Send to team to start again."); return; }
     teamBusy.add(t.id);
     try {
-      for (const p of tm.parts.filter(p => p.status !== "Done")) {
-        await mcp.callTool("Claude Code Remote", "fire_trigger", { trigger_id: p.trig, text: "Your earlier run didn't finish. Do your part now, following the same steps and rules." });
-        countUse("helpers"); p.status = "Assigned";
+      for (const p of tm.parts.filter(p => !p.accepted)) {
+        await fireHelper(p, "Your earlier run didn't finish. Do your part now, following the same steps and rules.");
+        p.status = "Assigned";
       }
       tm.state = "working"; tm.workingSince = Date.now(); tm.note = ""; save(t); teamWatchSoon(60000);
       toast("Asked the helpers again.");
@@ -2662,61 +2781,172 @@ Use "fixes" for problems in a helper's findings (by part number) and "report_fix
   }
 
   /* ---------- Usage ---------- */
-  // The app's own counts: Claude calls made from this page, team tasks and helper runs, kept 14 days in "_usage".
-  // Your full Claude usage is on claude.ai under Settings → Usage; a page can't read it.
-  let usage = {}, useTimer = 0, usageOpen = false;
-  function countUse(k, n = 1) {
-    const d = ymd(new Date()), days = Object.assign({}, usage.days || {});
-    const cur = Object.assign({ claude: 0, team: 0, helpers: 0 }, days[d]); cur[k] = (cur[k] || 0) + n; days[d] = cur;
+  // Effective tokens for each section. The app's own Claude calls (Sorter, Doer, Checker) get no usage back,
+  // so they are estimated from what is sent and received (about 4 characters a token, output weighted 5×,
+  // silent thinking not counted): treat them as ±20%. Helpers report their measured usage in Notion.
+  // Kept 14 days in "_usage", per task on the task, and copied to Notion. Your real total is on claude.ai.
+  const ROLES = ["sorter", "doer", "checker", "helpers"];
+  const ROLE_NAME = { sorter: "Sorter", doer: "Doer", checker: "Checker", helpers: "Helpers", other: "Other" };
+  let usage = {}, useTimer = 0, usageOpen = false, usageDirty = false, usageFlushAt = 0;
+  const fmtTok = n => n >= 10000 ? Math.round(n / 1000) + "k" : n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(Math.round(n));
+  function dayRec(d) {
+    const days = usage.days || {};
+    return Object.assign({ claude: 0, team: 0, helpers: 0, est: {}, meas: {} }, days[d]);
+  }
+  function putDay(d, rec) {
+    const days = Object.assign({}, usage.days || {}); days[d] = rec;
     for (const key of Object.keys(days).sort().slice(0, -14)) delete days[key];
-    usage = { days };
-    if (col) { clearTimeout(useTimer); useTimer = setTimeout(() => col.doc("_usage").set(usage).catch(() => {}), 1500); }
+    usage = Object.assign({}, usage, { days }); usageDirty = true;
+    if (col) { clearTimeout(useTimer); useTimer = setTimeout(() => { col.doc("_usage").set(usage).catch(() => {}); usageToNotion(); }, 1500); }
     renderUsage();
   }
-  function usageSum(k, n) {
-    const days = usage.days || {}; let s = 0;
-    for (let i = 0; i < n; i++) s += ((days[dayPlus(ymd(new Date()), -i)] || {})[k]) || 0;
-    return s;
+  function countUse(k, n = 1) { const d = ymd(new Date()), r = dayRec(d); r[k] = (r[k] || 0) + n; putDay(d, r); }
+  function addEst(role, n) { const d = ymd(new Date()), r = dayRec(d); r.est = Object.assign({}, r.est); r.est[role] = (r.est[role] || 0) + n; putDay(d, r); }
+  // Per-task usage. Helper usage is recomputed from the parts (measured); the rest add up (estimated).
+  function addTaskUsage(t, role, n) {
+    const u = Object.assign({ sorter: 0, doer: 0, checker: 0, helpers: 0, helpersReported: true }, t.usage);
+    if (role === "helpers") {
+      const parts = (t.team && t.team.parts) || [];
+      const sum = parts.reduce((a, p) => a + (partUsage(p) || 0), 0), before = u.helpers || 0;
+      u.helpers = sum; u.helpersReported = parts.every(p => !p.runs || partUsage(p) != null);
+      if (sum > before) { const d = ymd(new Date()), r = dayRec(d); r.meas = Object.assign({}, r.meas); r.meas.helpers = (r.meas.helpers || 0) + (sum - before); putDay(d, r); }
+    } else u[role] = Math.round((u[role] || 0) + n);
+    t.usage = u;
+  }
+  const estChars = v => typeof v === "string" ? v.length : JSON.stringify(v === undefined ? "" : v).length;
+  function recordCall(role, taskIds, input, output) {
+    const n = Math.round(estChars(input) / 4 + 5 * estChars(output) / 4);
+    addEst(role, n);
+    const ids = (taskIds || []).filter(id => tasks.has(id));
+    for (const id of ids) addTaskUsage(tasks.get(id), role, n / ids.length);
   }
   function wrapSample(s) {
     if (!s) return null;
-    const w = (...a) => { countUse("claude"); return s(...a); };
-    w.json = (...a) => { countUse("claude"); return s.json(...a); };
+    const split = (opts = {}) => { const { role = "other", taskIds = [], ...rest } = opts; return [role, taskIds, rest]; };
+    const w = (input, opts) => { const [role, ids, rest] = split(opts); countUse("claude"); return s(input, rest).then(r => { recordCall(role, ids, input, r && r.text); return r; }); };
+    w.json = (input, opts) => { const [role, ids, rest] = split(opts); countUse("claude"); return s.json(input, rest).then(v => { recordCall(role, ids, input, v); return v; }); };
     w.limits = (...a) => (s.limits ? s.limits(...a) : Promise.resolve({}));
     return w;
+  }
+  function rangeTotals(n) {
+    const out = { est: {}, meas: 0, claude: 0, helpers: 0, team: 0 };
+    for (let i = 0; i < n; i++) {
+      const r = dayRec(dayPlus(ymd(new Date()), -i));
+      for (const [k, v] of Object.entries(r.est || {})) out.est[k] = (out.est[k] || 0) + v;
+      out.meas += (r.meas && r.meas.helpers) || 0; out.claude += r.claude || 0; out.helpers += r.helpers || 0; out.team += r.team || 0;
+    }
+    out.estSum = Object.values(out.est).reduce((a, b) => a + b, 0);
+    return out;
+  }
+  const rangeText = (meas, est) => est ? fmtTok(meas + est * 0.8) + "–" + fmtTok(meas + est * 1.2) : fmtTok(meas);
+  function usageLine(u) {
+    const est = (u.sorter || 0) + (u.doer || 0) + (u.checker || 0);
+    return ["sorter", "doer", "checker"].filter(k => u[k]).map(k => ROLE_NAME[k] + " ~" + fmtTok(u[k]) + " est.").join(" · ")
+      + (u.helpers ? " · Helpers " + fmtTok(u.helpers) + " measured" + (u.helpersReported === false ? " (some not reported)" : "") : "")
+      + " · total " + rangeText(u.helpers || 0, est) + " (estimates ±20%)";
   }
   function renderUsage() {
     const chip = $("usageChip"), panel = $("usagePanel");
     const can = !!(sample && col && !demo);
     chip.hidden = !can; panel.hidden = !can || !usageOpen;
     if (!can) return;
-    const cfg = teamCfg();
+    const cfg = teamCfg(), today = rangeTotals(1);
     chip.setAttribute("aria-expanded", String(usageOpen));
-    chip.textContent = "Team & usage · " + usageSum("claude", 1) + " today" + (cfg.paused ? " · team paused" : "");
+    chip.textContent = "Team & usage · " + modeCfg().label + " · " + rangeText(today.meas, today.estSum) + " today" + (cfg.paused ? " · team paused" : "");
     chip.onclick = () => { usageOpen = !usageOpen; renderUsage(); };
     if (!usageOpen || panel.contains(document.activeElement)) return;
+    const week = rangeTotals(7);
+    const roleRows = range => {
+      const vals = { sorter: range.est.sorter || 0, doer: range.est.doer || 0, checker: range.est.checker || 0, other: range.est.other || 0, helpers: range.meas };
+      const max = Math.max(1, ...Object.values(vals));
+      const total = range.meas + range.estSum;
+      return h("div", { class: "ubars" }, ["sorter", "doer", "checker", "helpers", "other"].filter(k => k !== "other" || vals.other).map(k =>
+        h("div", { class: "ubar" }, h("span", { class: "ul", text: ROLE_NAME[k] }),
+          h("span", { class: "ut" }, h("i", { style: "width:" + Math.round(vals[k] / max * 100) + "%" })),
+          h("span", { class: "uv", text: (k === "helpers" ? fmtTok(vals[k]) + " measured" : "~" + fmtTok(vals[k]) + " est.") + (total ? " · " + Math.round(vals[k] / total * 100) + "%" : "") }))));
+    };
     const stat = (n, l) => h("div", { class: "ustat" }, h("b", { text: String(n) }), h("span", { text: l }));
     const sel = (id, label, key, opts) => {
       const s = h("select", { id }, opts.map(v => h("option", { value: String(v), selected: cfg[key] === v, text: String(v) })));
       s.addEventListener("change", () => { saveSettings({ team: Object.assign({}, cfg, { [key]: Number(s.value) }) }); toast("Saved."); renderUsage(); });
       return h("label", { for: id }, label, s);
     };
+    const modeSel = h("select", { id: "modeSel" }, Object.entries(MODES).map(([k, v]) => h("option", { value: k, selected: k === modeKey(), text: v.label + (k === "balanced" ? " (default)" : "") })));
+    modeSel.addEventListener("change", () => { saveSettings({ mode: modeSel.value }); toast(MODES[modeSel.value].label + " mode on."); renderUsage(); });
     const pause = h("input", { type: "checkbox", id: "teamPause", checked: !!cfg.paused });
     pause.addEventListener("change", () => { saveSettings({ team: Object.assign({}, cfg, { paused: pause.checked }) }); toast(pause.checked ? "Team paused. Running helpers finish; nothing new starts." : "Team back on."); renderUsage(); });
+    const since = Date.now() - 7 * 864e5;
+    const top = [...tasks.values()].filter(x => x.usage && (x.finishedAt || x.created || 0) >= since)
+      .map(x => ({ x, tot: (x.usage.helpers || 0) + (x.usage.sorter || 0) + (x.usage.doer || 0) + (x.usage.checker || 0) }))
+      .sort((a, b) => b.tot - a.tot).slice(0, 5);
+    const m = modeCfg();
     panel.replaceChildren(
+      h("div", { class: "ulimits" }, h("label", { for: "modeSel" }, "Mode", modeSel),
+        h("span", { class: "hint inline", text: m.label + ": helpers up to " + m.searches + " searches and " + m.words + " words each" + (m.checkSkipSimple ? "; Checker skips simple items" : "") + "." })),
       h("div", { class: "ustats" },
-        stat(usageSum("claude", 1), "Claude calls today"),
+        stat(rangeText(today.meas, today.estSum), "tokens today"),
+        stat(rangeText(week.meas, week.estSum), "tokens, last 7 days"),
+        stat(today.claude, "Claude calls today"),
         stat(teamToday() + " of " + cfg.perDay, "team tasks today"),
-        stat(usageSum("helpers", 1), "helper runs today"),
-        stat(usageSum("claude", 7), "Claude calls, last 7 days"),
-        stat(usageSum("helpers", 7), "helper runs, last 7 days")),
+        stat(today.helpers, "helper runs today")),
+      h("h3", { class: "uh", text: "Today by section" }), roleRows(today),
+      h("h3", { class: "uh", text: "Last 7 days by section" }), roleRows(week),
+      top.length ? h("h3", { class: "uh", text: "Tasks that used the most, last 7 days" }) : null,
+      top.length ? h("ol", { class: "utop" }, top.map(({ x }) => h("li", null, h("b", { text: "#" + pad(x.num) + " " + (x.title || x.text) }), " — " + usageLine(x.usage)))) : null,
       h("div", { class: "ulimits" },
         sel("limHelpers", "Helpers per task", "helpers", [1, 2, 3]),
         sel("limFix", "Fix rounds", "fixRounds", [0, 1, 2]),
         sel("limDay", "Team tasks per day", "perDay", [0, 1, 2, 3, 5]),
         h("label", { for: "teamPause" }, pause, "Pause the team")),
       h("button", { class: "btn", type: "button", text: "Close", onclick: () => { usageOpen = false; renderUsage(); } }),
-      h("p", { class: "hint", text: "These are this app's own counts. Each helper runs as a Claude scheduled task and uses much more than a quick Doer call. Your full Claude usage is on claude.ai under Settings, Usage." }));
+      h("p", { class: "hint", text: "Effective tokens: output counts about 5×, cache reads about 0.1×, cache writes about 2× a regular input token. Helpers are measured; the Sorter, Doer and Checker are estimates (±20%), so totals show a range. These are this app's own counts: your real Claude usage is on claude.ai under Settings, Usage." }));
+  }
+
+  /* ---------- Usage in Notion ---------- */
+  // Each task's row gets its usage columns, and a "Get It Done · Usage" database keeps one row per day,
+  // updated at most every 15 minutes and only when something changed.
+  const U_SCHEMA = `CREATE TABLE ("Day" TITLE, "Date" DATE, "Sorter tokens (est.)" NUMBER, "Doer tokens (est.)" NUMBER, "Checker tokens (est.)" NUMBER, "Other tokens (est.)" NUMBER, "Helper tokens (measured)" NUMBER, "Estimate margin ±20%" NUMBER, "Claude calls" NUMBER, "Team tasks" NUMBER, "Helper runs" NUMBER)`;
+  const TASK_USAGE_COLS = `ADD COLUMN "Sorter tokens (est.)" NUMBER; ADD COLUMN "Doer tokens (est.)" NUMBER; ADD COLUMN "Checker tokens (est.)" NUMBER; ADD COLUMN "Helper tokens (measured)" NUMBER; ADD COLUMN "Estimate margin ±20%" NUMBER`;
+  let nUsageBusy = false;
+  function taskUsageProps(t) {
+    const u = t.usage; if (!u) return {};
+    const est = (u.sorter || 0) + (u.doer || 0) + (u.checker || 0);
+    return { "Sorter tokens (est.)": Math.round(u.sorter || 0), "Doer tokens (est.)": Math.round(u.doer || 0), "Checker tokens (est.)": Math.round(u.checker || 0),
+      "Helper tokens (measured)": Math.round(u.helpers || 0), "Estimate margin ±20%": Math.round(est * 0.2) };
+  }
+  async function ensureTaskUsageCols() {
+    if (!notionCfg || notionCfg.usageCols || !mcp) return !!(notionCfg && notionCfg.usageCols);
+    try { await mcp.callTool("Notion", "notion-update-data-source", { data_source_id: notionCfg.ds, statements: TASK_USAGE_COLS }); }
+    catch (e) { if (!/exist|duplicate/i.test(JSON.stringify(e))) return false; }
+    notionCfg = Object.assign({}, notionCfg, { usageCols: true }); col && col.doc("_notion").set(notionCfg).catch(() => {});
+    return true;
+  }
+  async function usageToNotion(force) {
+    if (!notionCfg || !mcp || nUsageBusy || !usageDirty) return;
+    if (!force && Date.now() - usageFlushAt < 15 * 60000) { clearTimeout(usageToNotion.t); usageToNotion.t = setTimeout(() => usageToNotion(true), 15 * 60000 - (Date.now() - usageFlushAt)); return; }
+    nUsageBusy = true;
+    try {
+      let udb = notionCfg.usage;
+      if (!udb || !udb.ds) {
+        const { str } = nParse(await mcp.callTool("Notion", "notion-create-database", { title: "Get It Done · Usage",
+          description: "Daily token usage of the Get It Done app, by section. Helpers are measured; Sorter, Doer and Checker are estimates (±20%).", schema: U_SCHEMA }));
+        const ds = dsFrom(str); if (!ds) throw { code: "no_database" };
+        udb = { ds, url: nSafe(nUrlFrom(str)) };
+        notionCfg = Object.assign({}, notionCfg, { usage: udb }); await col.doc("_notion").set(notionCfg);
+      }
+      const d = ymd(new Date()), r = dayRec(d), e = r.est || {};
+      const est = (e.sorter || 0) + (e.doer || 0) + (e.checker || 0) + (e.other || 0);
+      const props = { "Day": d, "date:Date:start": d, "date:Date:is_datetime": 0, "Sorter tokens (est.)": Math.round(e.sorter || 0), "Doer tokens (est.)": Math.round(e.doer || 0),
+        "Checker tokens (est.)": Math.round(e.checker || 0), "Other tokens (est.)": Math.round(e.other || 0), "Helper tokens (measured)": Math.round((r.meas && r.meas.helpers) || 0),
+        "Estimate margin ±20%": Math.round(est * 0.2), "Claude calls": r.claude || 0, "Team tasks": r.team || 0, "Helper runs": r.helpers || 0 };
+      if (r.pid) await mcp.callTool("Notion", "notion-update-page", { page_id: r.pid, command: "update_properties", properties: props });
+      else {
+        const ref = nPageRef(await mcp.callTool("Notion", "notion-create-pages", { parent: { data_source_id: udb.ds }, pages: [{ properties: props }], allow_async: false }));
+        if (ref.pid) { const rr = dayRec(d); rr.pid = ref.pid; const days = Object.assign({}, usage.days); days[d] = rr; usage = Object.assign({}, usage, { days }); col && col.doc("_usage").set(usage).catch(() => {}); }
+      }
+      usageDirty = false; usageFlushAt = Date.now();
+    } catch (e) { /* Tried again with the next change. */ }
+    finally { nUsageBusy = false; }
   }
 
   /* ---------- Deleting reminders through the Doer ---------- */
@@ -3385,7 +3615,7 @@ Use "fixes" for problems in a helper's findings (by part number) and "report_fix
         render();
         // Once the saved tasks are in, copy anything new or changed to Notion.
         if (!snap.metadata.fromCache) { rollRepeats(); if (!teamTimer) teamWatchSoon(5000); }
-        if (notionCfg && !notionPrimed && !snap.metadata.fromCache) { notionPrimed = true; for (const id of tasks.keys()) notionQueue(id, 2500); setTimeout(() => notionPull(true), 4000); }
+        if (notionCfg && !notionPrimed && !snap.metadata.fromCache) { notionPrimed = true; ensureTaskUsageCols().finally(() => { for (const id of tasks.keys()) notionQueue(id, 2500); }); setTimeout(() => notionPull(true), 4000); }
       }, () => { clearTimeout(slow); notice("Your saved tasks can't be loaded right now. New tasks won't be kept."); col = null; });
     } else {
       notes.push("Tasks aren't being saved in this view.");
