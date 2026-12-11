@@ -2845,7 +2845,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
       + (u.helpers ? " · Helpers " + fmtTok(u.helpers) + " measured" + (u.helpersReported === false ? " (some not reported)" : "") : "")
       + " · total " + rangeText(u.helpers || 0, est) + " (estimates ±20%)";
   }
-  function renderUsage() {
+  function renderUsage(force) {
     const chip = $("usageChip"), panel = $("usagePanel");
     const can = !!(sample && col && !demo);
     chip.hidden = !can; panel.hidden = !can || !usageOpen;
@@ -2854,7 +2854,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
     chip.setAttribute("aria-expanded", String(usageOpen));
     chip.textContent = "Team & usage · " + modeCfg().label + " · " + rangeText(today.meas, today.estSum) + " today" + (cfg.paused ? " · team paused" : "");
     chip.onclick = () => { usageOpen = !usageOpen; renderUsage(); };
-    if (!usageOpen || panel.contains(document.activeElement)) return;
+    if (!usageOpen || (!force && panel.contains(document.activeElement))) return;
     const week = rangeTotals(7);
     const roleRows = range => {
       const vals = { sorter: range.est.sorter || 0, doer: range.est.doer || 0, checker: range.est.checker || 0, other: range.est.other || 0, helpers: range.meas };
@@ -2868,13 +2868,13 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
     const stat = (n, l) => h("div", { class: "ustat" }, h("b", { text: String(n) }), h("span", { text: l }));
     const sel = (id, label, key, opts) => {
       const s = h("select", { id }, opts.map(v => h("option", { value: String(v), selected: cfg[key] === v, text: String(v) })));
-      s.addEventListener("change", () => { saveSettings({ team: Object.assign({}, cfg, { [key]: Number(s.value) }) }); toast("Saved."); renderUsage(); });
+      s.addEventListener("change", () => { saveSettings({ team: Object.assign({}, cfg, { [key]: Number(s.value) }) }); toast("Saved."); redrawUsage(id); });
       return h("label", { for: id }, label, s);
     };
     const modeSel = h("select", { id: "modeSel" }, Object.entries(MODES).map(([k, v]) => h("option", { value: k, selected: k === modeKey(), text: v.label + (k === "balanced" ? " (default)" : "") })));
-    modeSel.addEventListener("change", () => { saveSettings({ mode: modeSel.value }); toast(MODES[modeSel.value].label + " mode on."); renderUsage(); });
+    modeSel.addEventListener("change", () => { saveSettings({ mode: modeSel.value }); toast(MODES[modeSel.value].label + " mode on."); redrawUsage("modeSel"); });
     const pause = h("input", { type: "checkbox", id: "teamPause", checked: !!cfg.paused });
-    pause.addEventListener("change", () => { saveSettings({ team: Object.assign({}, cfg, { paused: pause.checked }) }); toast(pause.checked ? "Team paused. Running helpers finish; nothing new starts." : "Team back on."); renderUsage(); });
+    pause.addEventListener("change", () => { saveSettings({ team: Object.assign({}, cfg, { paused: pause.checked }) }); toast(pause.checked ? "Team paused. Running helpers finish; nothing new starts." : "Team back on."); redrawUsage("teamPause"); });
     const since = Date.now() - 7 * 864e5;
     const top = [...tasks.values()].filter(x => x.usage && (x.finishedAt || x.created || 0) >= since)
       .map(x => ({ x, tot: (x.usage.helpers || 0) + (x.usage.sorter || 0) + (x.usage.doer || 0) + (x.usage.checker || 0) }))
@@ -2901,6 +2901,8 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
       h("button", { class: "btn", type: "button", text: "Close", onclick: () => { usageOpen = false; renderUsage(); } }),
       h("p", { class: "hint", text: "Effective tokens: output counts about 5×, cache reads about 0.1×, cache writes about 2× a regular input token. Helpers are measured; the Sorter, Doer and Checker are estimates (±20%), so totals show a range. These are this app's own counts: your real Claude usage is on claude.ai under Settings, Usage." }));
   }
+
+  function redrawUsage(focusId) { renderUsage(true); const el = $(focusId); if (el) el.focus(); }
 
   /* ---------- Usage in Notion ---------- */
   // Each task's row gets its usage columns, and a "Get It Done · Usage" database keeps one row per day,
