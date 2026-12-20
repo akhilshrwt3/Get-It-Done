@@ -3056,7 +3056,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
       await agentWrite(t, { [A.name + " status"]: "For " + A.name, [A.name + " result"]: note });
       const cur = tasks.get(t.id) || t;
       // Keep the helpers off it while it's with the agent.
-      if (cur.status === "queued" || cur.status === "inbox" || cur.status === "flagged" || cur.status === "muse_suggest") cur.status = "your_turn";
+      if (cur.status === "queued" || cur.status === "inbox" || cur.status === "flagged" || cur.status === "muse_suggest" || cur.status === "team_suggest") { cur.status = "your_turn"; cur.teamBrief = cur.teamBrief || ""; }
       cur[k] = { state: "for", result: note, at: Date.now() }; cur.note = "";
       save(cur); toast(answer ? "Sent your answer to " + A.name + "." : "Handed to " + A.name + ". It shows up in Notion as For " + A.name + ".");
     } catch (e) { toast(e && e.code === "no_columns" ? "Couldn't add the " + A.name + " columns in Notion. Try again." : mcpMessage(e, "Notion")); }
@@ -3105,10 +3105,13 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
       agentAnswerRow(t, k + "Ok-"),
       h("div", { class: "btns" }, h("button", { class: "btn", type: "button", onclick: () => showTask(t.id), text: "Open" })));
   }
+  const duetBtn = t => h("button", { class: "btn", type: "button", disabled: agentBusy.has(t.id), text: "Hand to Duet instead", onclick: () => handToAgent("duet", t) });
   function museBlock(t) {
-    if (demo || !notionCfg || !mcp || t.team || t.status === "team" || t.status === "team_suggest") return null;
+    if (demo || !notionCfg || !mcp || t.team || t.status === "team") return null;
     const k = agentOf(t), busyNow = agentBusy.has(t.id);
-    if (t.status === "muse_suggest" && !k) return h("div", { class: "block" }, h("span", { class: "eyebrow", text: "The Sorter suggests Muse" }), h("p", { class: "yours", text: MUSE_WHY }), h("div", { class: "btns" }, museButtons(t)));
+    // Whatever the Sorter suggested, you can still give the task to Duet.
+    if (t.status === "team_suggest") return k ? null : h("div", { class: "btns" }, duetBtn(t));
+    if (t.status === "muse_suggest" && !k) return h("div", { class: "block" }, h("span", { class: "eyebrow", text: "The Sorter suggests Muse" }), h("p", { class: "yours", text: MUSE_WHY }), h("div", { class: "btns" }, museButtons(t), duetBtn(t)));
     if (!k) {
       if (t.status === "complete" || t.status === "done" || busy.has(t.id)) return null;
       return h("div", { class: "btns" }, AGENT_KEYS.map(a => h("button", { class: "btn", type: "button", disabled: busyNow, text: busyNow ? "Handing over…" : "Hand to " + AGENTS[a].name, onclick: () => handToAgent(a, t) })));
@@ -3677,7 +3680,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
     if (museAsks(t)) return museAskItem(t);
     const copyBtn = h("button", { class: "btn", type: "button", text: "Copy" });
     copyBtn.addEventListener("click", () => copy(t.result, copyBtn));
-    const btns = demo ? [...links(t), copyBtn] : t.status === "team_suggest" ? teamButtons(t).slice(0, 2) : t.status === "muse_suggest" ? museButtons(t)
+    const btns = demo ? [...links(t), copyBtn] : t.status === "team_suggest" ? [...teamButtons(t).slice(0, 2), ...(notionCfg && mcp ? [duetBtn(t)] : [])] : t.status === "muse_suggest" ? [...museButtons(t), ...(notionCfg && mcp ? [duetBtn(t)] : [])]
       : approved
       ? [...links(t), copyBtn, h("button", { class: "btn primary", type: "button", onclick: () => markComplete(t), text: "Mark sent" })]
       : [h("button", { class: "btn primary", type: "button", onclick: e => approve(t, e.currentTarget), text: approveLabel(t) }), copyBtn];
