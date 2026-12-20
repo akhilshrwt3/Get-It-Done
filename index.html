@@ -1334,7 +1334,8 @@ If pass is false, note says in one or two sentences what to fix.`;
 
   /* ---------- Rendering ---------- */
   function statusPill(t) {
-    const [label, tone] = STATUS[t.status] || STATUS.inbox;
+    let [label, tone] = STATUS[t.status] || STATUS.inbox;
+    if (t.status === "done" && t.muse && t.muse.state === "done") label = "Done by Muse";
     return h("span", { class: "pill " + tone }, h("span", { class: "dot" }), label);
   }
   function copy(text, btn) {
@@ -2998,7 +2999,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
     const st = MUSE_STATES[String(row["Muse status"] || "")], res = cleanText(String(row["Muse result"] || ""), 4000);
     if (!st || st === "for" || (st === t.muse.state && res === (t.muse.result || ""))) return "";
     t.muse = Object.assign({}, t.muse, { state: st, result: res, at: Date.now() });
-    if (st === "done") { Object.assign(t, { status: "done", result: res || "Muse marked this done.", yourPart: "", note: "", finishedAt: Date.now() }); toast("Muse finished #" + pad(t.num) + ": " + t.title + "."); }
+    if (st === "done") { Object.assign(t, { museDone: true, status: "done", result: res || "Muse marked this done.", yourPart: "", note: "", finishedAt: Date.now() }); toast("Muse finished #" + pad(t.num) + ": " + t.title + "."); }
     else if (st === "needs") { t.status = "flagged"; t.note = ""; t.muse.result = res || "Open the task in Notion to see what Muse needs."; toast("Muse has a question about #" + pad(t.num) + "."); }
     save(t); return "changed";
   }
@@ -3557,13 +3558,16 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
   }
   // "Repeating" shows every task set to repeat daily, including ones already done for today.
   const isRepeatTask = t => !!(t.repeatUntil && !t.repeatOf);
-  const inFilter = t => filter === "all" || (filter === "repeat" ? isRepeatTask(t) : t.area === filter);
+  // Muse's tasks: handed to Muse (now or before) or added by Muse.
+  const isMuseTask = t => !!(t.muse || t.museDone || t.addedBy === "Muse");
+  const inFilter = t => filter === "all" || (filter === "repeat" ? isRepeatTask(t) : filter === "muse" ? isMuseTask(t) : t.area === filter);
   function renderFilters() {
     const all = [...tasks.values()];
     const today = ymd(new Date());
     const reps = all.filter(t => isRepeatTask(t) && (t.status !== "complete" || t.repeatUntil >= today)).length;
+    if (filter === "muse" && !all.some(isMuseTask)) filter = "all";
     const opts = [["all", "All", all.length], ...AREAS.map(a => [a, a[0].toUpperCase() + a.slice(1), all.filter(t => t.area === a).length]),
-      ["repeat", "↻ Repeating", reps]];
+      ["repeat", "↻ Repeating", reps], ...(all.some(isMuseTask) ? [["muse", "Muse", all.filter(isMuseTask).length]] : [])];
     $("filters").replaceChildren(...kidsOf(...opts.map(([k, label, n]) => h("button", { class: "chip", type: "button", "aria-pressed": String(filter === k),
       onclick: () => { filter = k; try { localStorage.setItem("gid.filter", k); } catch (e) {} render(); } }, label, h("span", { class: "n", text: String(n) })))));
   }
