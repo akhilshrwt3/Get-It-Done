@@ -785,6 +785,19 @@ textarea.edit-field{min-height:220px;resize:vertical}
   const $ = id => document.getElementById(id);
   // replaceChildren would show null or false as text; leave them out.
   const kidsOf = (...a) => a.flat().filter(x => x !== null && x !== undefined && x !== false);
+  // Text with https links made clickable. Markdown links [text](https://...) show their text; nothing else is markup.
+  function linkified(text) {
+    const out = [], re = /\[([^\]\n]{1,300})\]\((https:\/\/[^\s)]+)\)|(https:\/\/[^\s<>"')\]]+)/g;
+    let last = 0, m;
+    while ((m = re.exec(text))) {
+      if (m.index > last) out.push(document.createTextNode(text.slice(last, m.index)));
+      const url = m[2] || m[3], label = m[1] && !/^https?:\/\//.test(m[1]) ? m[1] : /google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps/.test(url) ? "Open in Google Maps" : url;
+      out.push(h("a", { href: url, target: "_blank", rel: "noopener", text: label }));
+      last = m.index + m[0].length;
+    }
+    if (last < text.length) out.push(document.createTextNode(text.slice(last)));
+    return out;
+  }
   const tasks = new Map();
   const busy = new Set();
   const writes = new Map();
@@ -1426,7 +1439,8 @@ If pass is false, note says in one or two sentences what to fix.`;
     if (t.result) {
       const copyBtn = h("button", { class: "btn", type: "button", text: "Copy" });
       copyBtn.addEventListener("click", () => copy(t.result, copyBtn));
-      kids.push(h("div", { class: "block" }, h("span", { class: "eyebrow", text: "What the agent made" }), h("pre", { class: "result", text: t.result }), h("div", { class: "btns" }, copyBtn)));
+      const who = t.muse && t.muse.state === "done" ? "What Muse did" : "What the agent made";
+      kids.push(h("div", { class: "block" }, h("span", { class: "eyebrow", text: who }), h("pre", { class: "result" }, ...linkified(t.result)), h("div", { class: "btns" }, copyBtn)));
     }
     if (t.yourPart) kids.push(h("div", { class: "block" }, h("span", { class: "eyebrow", text: "Your part" }), h("p", { class: "yours", text: t.yourPart })));
     if (t.result && demo) kids.push(h("p", { class: "minrow", text: "Time saved: " + (t.minutes || 0) + " min" }));
@@ -2995,8 +3009,13 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
     return true;
   }
   function museFromRow(t, row) {
-    if (!notionCfg || !notionCfg.museCols || !t.muse || t.status === "complete") return "";
+    if (!notionCfg || !notionCfg.museCols || !t.muse) return "";
     const st = MUSE_STATES[String(row["Muse status"] || "")], res = cleanText(String(row["Muse result"] || ""), 4000);
+    // Once a task is finished, only an updated result from Muse is taken (it stays finished).
+    if (t.status === "complete" || (t.muse.state === "done" && st === "done")) {
+      if (st !== "done" || !res || res === (t.muse.result || "") ) return "";
+      t.muse = Object.assign({}, t.muse, { result: res, at: Date.now() }); t.result = res; save(t); return "changed";
+    }
     if (!st || st === "for" || (st === t.muse.state && res === (t.muse.result || ""))) return "";
     t.muse = Object.assign({}, t.muse, { state: st, result: res, at: Date.now() });
     if (st === "done") { Object.assign(t, { museDone: true, status: "done", result: res || "Muse marked this done.", yourPart: "", note: "", finishedAt: Date.now() }); toast("Muse finished #" + pad(t.num) + ": " + t.title + "."); }
