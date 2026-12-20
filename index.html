@@ -640,7 +640,7 @@ textarea.edit-field{min-height:220px;resize:vertical}
   }
 
   // Notion copy: how a task becomes a row in the Get It Done database (see notionPush in the page script).
-  const N_STATUS = { team_suggest: "Needs your OK", team: "Doer working", inbox: "New", queued: "Sorted", doing: "Doer working", checking: "Checking", done: "Done by agent",
+  const N_STATUS = { team_suggest: "Needs your OK", muse_suggest: "Needs your OK", team: "Doer working", inbox: "New", queued: "Sorted", doing: "Doer working", checking: "Checking", done: "Done by agent",
     your_turn: "Your turn", needs_ok: "Needs your OK", approved: "Approved", flagged: "Needs a look", complete: "Complete" };
   const N_PILE = { agent: "Agent does it", together: "We do it together", me: "Only I can do it" };
   const N_DAY = /^\d{4}-\d{2}-\d{2}$/, N_TIME = /^\d{2}:\d{2}$/;
@@ -774,6 +774,7 @@ textarea.edit-field{min-height:220px;resize:vertical}
     flagged:  ["Needs a look", "bad"],
     complete: ["Complete", "good"],
     team_suggest: ["Team suggested", "ok"],
+    muse_suggest: ["Muse suggested", "ok"],
     team:     ["Team working", "working"]
   };
   const SAVED = new Set(["done", "your_turn", "needs_ok", "approved", "complete"]);
@@ -1045,13 +1046,14 @@ time: a clock time as HH:MM in 24-hour time if the entry gives one, including "a
 repeat_until: if the entry says it repeats until a day ("daily till Friday", "every weekday until the 15th", "every day this week"), that last day as YYYY-MM-DD, otherwise "".
 repeat_days: with repeat_until, which days: "" for every day, "weekdays", "weekends", or day names like "mon,wed,fri".
 weight: "light" for a simple item (a reminder, a short checklist, a quick note), "heavy" for a big piece of work, otherwise "normal".
+muse: true only when the task needs Instagram, Facebook or WhatsApp, or a real-world action with the person's own accounts: placing or tracking an order, a booking, a refund, a cancellation or a subscription change. Otherwise false. Never true together with team.
 team: true only for a big task that needs research with current facts or several separate parts (a market study, comparing many options, researching a trip). A small team of helpers would work on it in the background. Most tasks are false. Never true for the "me" pile.
 brief: when team is true, a brief for the team in 2 to 4 short sentences: the goal, the scope, what the finished result should contain and how to tell it's done well. Leave out personal details such as names, addresses, phone numbers or emails. Otherwise "".
 
 Entries:
 ${JSON.stringify(entries)}
 
-Reply with only a JSON array of objects like {"entry": "<id>", "title": "...", "pile": "agent", "area": "home", "due": "", "time": "", "repeat_until": "", "repeat_days": "", "weight": "normal", "team": false, "brief": ""}.`;
+Reply with only a JSON array of objects like {"entry": "<id>", "title": "...", "pile": "agent", "area": "home", "due": "", "time": "", "repeat_until": "", "repeat_days": "", "weight": "normal", "muse": false, "team": false, "brief": ""}.`;
     try {
       const out = await sample.json(prompt, Object.assign({}, modeCfg().sorter, { cache: false, signal: ctl.signal, role: "sorter", taskIds: list.map(t => t.id) }));
       if (!Array.isArray(out)) throw { code: "invalid_json" };
@@ -1069,6 +1071,8 @@ Reply with only a JSON array of objects like {"entry": "<id>", "title": "...", "
           target.status = "queued";
           const brief = cleanText(r.brief, 800);
           if (r.team === true && brief && target.pile !== "me" && !target.quick && !target.repeatUntil) { target.teamBrief = brief; target.status = "team_suggest"; }
+          // Muse only ever gets a task after you click Hand to Muse: the Sorter can only suggest it.
+          else if (r.muse === true && notionCfg && !target.quick && !target.repeatUntil && !target.muse) target.status = "muse_suggest";
           save(target); made++;
         });
       }
@@ -3009,7 +3013,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
       await museWrite(t, { "Muse status": "For Muse", "Muse result": answer ? "Answer from you: " + answer : "" });
       const cur = tasks.get(t.id) || t;
       // Keep the helpers off it while it's with Muse.
-      if (cur.status === "queued" || cur.status === "inbox" || cur.status === "flagged") cur.status = "your_turn";
+      if (cur.status === "queued" || cur.status === "inbox" || cur.status === "flagged" || cur.status === "muse_suggest") cur.status = "your_turn";
       cur.muse = { state: "for", result: answer ? "Answer from you: " + answer : "", at: Date.now() }; cur.note = "";
       save(cur); toast(answer ? "Sent your answer to Muse." : "Handed to Muse. It shows up in Notion as For Muse.");
     } catch (e) { toast(e && e.code === "no_columns" ? "Couldn't add the Muse columns in Notion. Try again." : mcpMessage(e, "Notion")); }
@@ -3025,9 +3029,18 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
     } catch (e) { toast(mcpMessage(e, "Notion")); }
     finally { museBusy.delete(t.id); render(); }
   }
+  const MUSE_WHY = "The Sorter suggests Muse for this: it needs Instagram, Facebook or WhatsApp, or an action with your own accounts. Nothing goes to Muse unless you click Hand to Muse.";
+  // Keep it: the task stays with you and the app, as if it hadn't been suggested.
+  function keepFromMuse(t) { t.status = t.pile === "me" ? "your_turn" : "queued"; save(t); toast(t.status === "queued" ? "Kept here. Press Get it Done for the helpers." : "Kept on your list."); }
+  function museButtons(t) {
+    const busyNow = museBusy.has(t.id);
+    return [h("button", { class: "btn primary", type: "button", disabled: busyNow, text: busyNow ? "Handing to Muse…" : "Hand to Muse", onclick: () => handToMuse(t) }),
+      h("button", { class: "btn", type: "button", text: "Keep it", onclick: () => keepFromMuse(t) })];
+  }
   function museBlock(t) {
     if (demo || !notionCfg || !mcp || t.team || t.status === "team" || t.status === "team_suggest") return null;
     const m = t.muse, busyNow = museBusy.has(t.id);
+    if (t.status === "muse_suggest" && !m) return h("div", { class: "block" }, h("span", { class: "eyebrow", text: "The Sorter suggests Muse" }), h("p", { class: "yours", text: MUSE_WHY }), h("div", { class: "btns" }, museButtons(t)));
     if (!m) {
       if (t.status === "complete" || t.status === "done" || busy.has(t.id)) return null;
       return h("div", { class: "btns" }, h("button", { class: "btn", type: "button", disabled: busyNow, text: busyNow ? "Handing to Muse…" : "Hand to Muse", onclick: () => handToMuse(t) }));
@@ -3594,7 +3607,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
   function okItem(t, approved) {
     const copyBtn = h("button", { class: "btn", type: "button", text: "Copy" });
     copyBtn.addEventListener("click", () => copy(t.result, copyBtn));
-    const btns = demo ? [...links(t), copyBtn] : t.status === "team_suggest" ? teamButtons(t).slice(0, 2)
+    const btns = demo ? [...links(t), copyBtn] : t.status === "team_suggest" ? teamButtons(t).slice(0, 2) : t.status === "muse_suggest" ? museButtons(t)
       : approved
       ? [...links(t), copyBtn, h("button", { class: "btn primary", type: "button", onclick: () => markComplete(t), text: "Mark sent" })]
       : [h("button", { class: "btn primary", type: "button", onclick: e => approve(t, e.currentTarget), text: approveLabel(t) }), copyBtn];
@@ -3602,12 +3615,12 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
     return h("div", { class: "ok-item" },
       h("div", { class: "lbl" }, h("span", { class: "num", text: "#" + pad(t.num) }), h("span", { text: t.okLabel || t.title })),
       kinds(t),
-      h("p", { text: t.status === "team_suggest" ? "The Sorter suggests the team for this. Brief: " + (t.teamBrief || "") : t.result }),
+      h("p", { text: t.status === "team_suggest" ? "The Sorter suggests the team for this. Brief: " + (t.teamBrief || "") : t.status === "muse_suggest" ? MUSE_WHY : t.result }),
       h("div", { class: "btns" }, btns));
   }
   function renderOk() {
     const byNum = (a, b) => a.num - b.num;
-    const list = [...tasks.values()].filter(t => (t.status === "needs_ok" || t.status === "team_suggest") && !busy.has(t.id)).sort(byNum);
+    const list = [...tasks.values()].filter(t => (t.status === "needs_ok" || t.status === "team_suggest" || t.status === "muse_suggest") && !busy.has(t.id)).sort(byNum);
     const sent = [...tasks.values()].filter(t => t.status === "approved").sort(byNum);
     const badge = $("okCount"); badge.textContent = String(list.length); badge.classList.toggle("zero", !list.length);
     const out = [];
