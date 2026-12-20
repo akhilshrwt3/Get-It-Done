@@ -1004,8 +1004,10 @@ textarea.edit-field{min-height:220px;resize:vertical}
     if (!col) return;
     nQueue.delete(t.id);
     if (!t.repeatOf) deleteTaskEvents(t);
-    if (notionCfg && mcp && t.notionId) mcp.callTool("Notion", "notion-update-page", { page_id: t.notionId, command: "update_properties",
-      properties: { "Status": "Deleted in app", "Done": "__NO__" } }).catch(() => {});
+    // Deleting here moves the task's row to Notion's Trash (you can restore it from there), so Muse, Duet and
+    // your calendar can add the same thing again later. If Notion won't trash it, the row is marked instead.
+    if (notionCfg && mcp && t.notionId) mcp.callTool("Notion", "notion-delete-pages", { page_ids: [t.notionId], user_confirmed: true })
+      .catch(() => mcp.callTool("Notion", "notion-update-page", { page_id: t.notionId, command: "update_properties", properties: { "Status": "Deleted in app", "Done": "__NO__" } }).catch(() => {}));
     const prev = writes.get(t.id) || Promise.resolve();
     writes.set(t.id, prev.then(() => col.doc(t.id).delete()).catch(() => toast("Couldn't delete that task.")));
   }
