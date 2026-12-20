@@ -1629,6 +1629,8 @@ If pass is false, note says in one or two sentences what to fix.`;
     if (!t && pid) t = [...tasks.values()].find(x => x.notionId === pid) || null;
     if (!t) {
       if (appId || !pid || f.done) return "";
+      const fromAgent = AGENT_KEYS.some(k => AGENTS[k].name === String(row["Added by"] || ""));
+      if (fromAgent && findSame(f.title, f.due || ymd(new Date()), f.time)) { markStray(pid); return ""; }
       const n = newTask(f.title);
       Object.assign(n, { notionId: pid, notionUrl: nSafe(String(row.url || "").split("?")[0]), due: f.due || ymd(new Date()), time: f.time, dueAuto: false,
         area: AREAS.includes(f.area) ? f.area : null, pile: PILES[f.pile] ? f.pile : null, status: PILES[f.pile] ? "queued" : "inbox" });
@@ -3147,6 +3149,18 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
   let calTimer = 0, calBusy = false, calOpen = false, calLast = 0, calErr = "";
   const calCfg = () => Object.assign({ on: false, days: 2, ignore: [] }, settings.calImport || {});
   function calSoon(ms) { clearTimeout(calTimer); calTimer = setTimeout(calRead, ms); }
+  // Same thing, added twice by different routes (your calendar, Muse or Duet in Notion): same day and time,
+  // and the shorter name's main words nearly all in the other.
+  const STOP = new Set(["a", "an", "the", "to", "for", "of", "on", "in", "at", "with", "and", "my", "your", "attend", "join", "go", "do"]);
+  const nameWords = x => new Set(String(x || "").toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 1 && !STOP.has(w)));
+  function sameThing(a, title, due, time) {
+    if (!a || a.status === "complete" || (a.due || "") !== (due || "") || (a.time || "") !== (time || "")) return false;
+    const A = nameWords(a.title || a.text), B = nameWords(title);
+    if (!A.size || !B.size) return false;
+    let n = 0; for (const w of A) if (B.has(w)) n++;
+    return n / Math.min(A.size, B.size) >= 0.6;
+  }
+  const findSame = (title, due, time, skip) => [...tasks.values()].find(x => x !== skip && sameThing(x, title, due, time)) || null;
   const isDeclined = e => Array.isArray(e.attendees) && e.attendees.some(a => a && a.self && a.responseStatus === "declined");
   function calFields(e) {
     const s = e.start || {}, title = cleanText(String(e.summary || ""), 200) || "Calendar event";
@@ -3171,7 +3185,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
         token = !Array.isArray(p) && typeof p.nextPageToken === "string" ? p.nextPageToken : "";
         if (!token) break;
       }
-      const ignore = new Set(cfg.ignore || []), seen = new Set();
+      const ignore = new Set(cfg.ignore || []), seen = new Set(), dupes = [];
       const have = new Map([...tasks.values()].filter(t => t.fromCal && t.fromCal.id).map(t => [t.fromCal.id, t]));
       let added = 0;
       for (const e of events) {
@@ -3182,6 +3196,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
         seen.add(id);
         if (ignore.has(id)) continue;
         const t = have.get(id), link = eventLink(e);
+        if (!t && findSame(f.title, f.due, f.time)) { ignore.add(id); dupes.push(id); continue; }
         if (!t) {
           const n = newTask(f.title);
           Object.assign(n, { text: f.title, pile: "me", area: Array.isArray(e.attendees) && e.attendees.length > 1 ? "work" : "home", status: "your_turn", quick: true, weight: "light",
@@ -3197,6 +3212,8 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
       }
       // An event deleted from Calendar takes its open task with it (one moved outside the days read comes back when it's near).
       for (const [id, t] of have) if (!seen.has(id) && t.status !== "complete" && t.due >= today && t.due < end) remove(t, true);
+      // Events already on your list (for example added by Duet or Muse) are remembered so they aren't checked again.
+      if (dupes.length) { const c = calCfg(); saveSettings({ calImport: Object.assign({}, c, { ignore: [...(c.ignore || []).filter(x => !dupes.includes(x)), ...dupes].slice(-300) }) }); }
       calErr = ""; calLast = Date.now();
       if (added) toast("Added " + plural(added, "task") + " from your Google Calendar.");
     } catch (e) { calErr = mcpMessage(e, "Google Calendar"); }
