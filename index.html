@@ -63,6 +63,7 @@ body{background-color:var(--sky);color:var(--ink);font:17px/1.5 var(--font);-web
 .usage .ustat span{font-size:12px;color:var(--muted);font-weight:700}
 .usage .ulimits{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
 .kind.team{background:#E6DEFC}
+.kind.muse{background:#FCE4F4}
 .usage .uh{flex:1 0 100%;margin:6px 0 0;font:800 13px/1.2 var(--font);letter-spacing:.04em;text-transform:uppercase}
 .usage .ubars{flex:1 0 100%;display:grid;gap:6px}
 .usage .ubar{display:grid;grid-template-columns:80px minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
@@ -673,7 +674,7 @@ textarea.edit-field{min-height:220px;resize:vertical}
   // The page body in Notion is the agent's work for the task.
   function notionBody(t) { return String(t.result || "").replace(/</g, "‹").replace(/>/g, "›").trim(); }
   function nHash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36) + "." + s.length; }
-  const N_SCHEMA = `CREATE TABLE ("Task" TITLE, "Done" CHECKBOX, "Status" SELECT('New':gray, 'Sorted':gray, 'Doer working':blue, 'Checking':blue, 'Done by agent':green, 'Your turn':pink, 'Needs your OK':orange, 'Approved':yellow, 'Needs a look':red, 'Complete':green, 'Deleted in app':gray), "Pile" SELECT('Agent does it':yellow, 'We do it together':green, 'Only I can do it':pink), "Life area" SELECT('Work':blue, 'Home':brown, 'Family':purple, 'Money':green, 'Health':red), "Due" DATE, "Completed on" DATE, "Minutes saved" NUMBER, "You wrote" RICH_TEXT, "Your part" RICH_TEXT, "Calendar reminder" URL, "Gmail draft" URL, "Task no" NUMBER, "Sorter tokens (est.)" NUMBER, "Doer tokens (est.)" NUMBER, "Checker tokens (est.)" NUMBER, "Helper tokens (measured)" NUMBER, "Estimate margin ±20%" NUMBER, "App ID" RICH_TEXT COMMENT 'Used by Get It Done to keep this row in sync. Please leave it as it is.')`;
+  const N_SCHEMA = `CREATE TABLE ("Task" TITLE, "Done" CHECKBOX, "Status" SELECT('New':gray, 'Sorted':gray, 'Doer working':blue, 'Checking':blue, 'Done by agent':green, 'Your turn':pink, 'Needs your OK':orange, 'Approved':yellow, 'Needs a look':red, 'Complete':green, 'Deleted in app':gray), "Pile" SELECT('Agent does it':yellow, 'We do it together':green, 'Only I can do it':pink), "Life area" SELECT('Work':blue, 'Home':brown, 'Family':purple, 'Money':green, 'Health':red), "Due" DATE, "Completed on" DATE, "Minutes saved" NUMBER, "You wrote" RICH_TEXT, "Your part" RICH_TEXT, "Calendar reminder" URL, "Gmail draft" URL, "Task no" NUMBER, "Sorter tokens (est.)" NUMBER, "Doer tokens (est.)" NUMBER, "Checker tokens (est.)" NUMBER, "Helper tokens (measured)" NUMBER, "Estimate margin ±20%" NUMBER, "Muse status" SELECT('For Muse':purple, 'Muse working':blue, 'Done by Muse':green, 'Muse needs you':orange), "Muse result" RICH_TEXT, "Added by" SELECT('Muse':purple), "App ID" RICH_TEXT COMMENT 'Used by Get It Done to keep this row in sync. Please leave it as it is.')`;
 
   /* Repeats: which weekdays a task repeats on (0 = Sunday … 6 = Saturday; empty or missing = every day). */
   const WEEKDAYS = [1, 2, 3, 4, 5], WEEKENDS = [0, 6];
@@ -936,7 +937,7 @@ textarea.edit-field{min-height:220px;resize:vertical}
       const ds = (str.match(/collection:\/\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/) || [])[1];
       const url = (str.match(/https:\/\/(?:app\.notion\.com|www\.notion\.so)\/[^\s"'\\?)<]+/) || [])[0] || "";
       if (!ds) throw { code: "no_database" };
-      notionCfg = { ds, url: nSafe(url), created: Date.now(), usageCols: true };
+      notionCfg = { ds, url: nSafe(url), created: Date.now(), usageCols: true, museCols: true };
       await col.doc("_notion").set(notionCfg);
       toast("Notion database created. Copying your tasks now.");
       notionRetry();
@@ -1414,6 +1415,7 @@ If pass is false, note says in one or two sentences what to fix.`;
     if (t.reminderNote && !reminderSynced(t)) kids.push(h("p", { class: "note", text: (t.reminderDone ? "Reminder not updated: " : "Reminder not added: ") + t.reminderNote }));
     const k = kinds(t); if (k) kids.push(k);
     const tb = teamBlock(t); if (tb) kids.push(tb);
+    const mb = museBlock(t); if (mb) kids.push(mb);
     if (t.result) {
       const copyBtn = h("button", { class: "btn", type: "button", text: "Copy" });
       copyBtn.addEventListener("click", () => copy(t.result, copyBtn));
@@ -1495,6 +1497,8 @@ If pass is false, note says in one or two sentences what to fix.`;
     if (t.event) out.push(h("span", { class: "kind cal", text: "Calendar · " + eventWhen(t.event) + (t.calendarDone ? " · added" : "") }));
     if (t.team && t.team.state) out.push(h("span", { class: "kind team", text: "Team · " + teamStateText(t.team) }));
     if (t.remove && t.remove.length) out.push(h("span", { class: "kind cal", text: "Calendar · delete " + plural(t.remove.length, "reminder") + (t.removeDone ? " · deleted" : "") }));
+    if (t.muse && t.muse.state) out.push(h("span", { class: "kind muse", text: "Muse · " + museStateText(t.muse.state) }));
+    else if (t.addedBy === "Muse") out.push(h("span", { class: "kind muse", text: "Added by Muse" }));
     if (t.fromCal) out.push(h("span", { class: "kind rem", text: "From your Google Calendar" + (t.time ? " · " + reminderWhen(t) : "") }));
     else if (t.time && t.due) out.push(h("span", { class: "kind rem", text: "Reminder · " + reminderWhen(t) + (reminderOff(t) && !t.reminderDone ? " · deleted from Calendar" : remBusy.has(t.id) ? (t.reminderDone ? " · updating…" : " · adding…") : reminderSynced(t) ? " · in Google Calendar" : t.reminderDone ? " · Calendar not updated yet" : " · not added yet") }));
     return out.length ? h("div", { class: "kinds" }, out) : null;
@@ -1573,7 +1577,7 @@ If pass is false, note says in one or two sentences what to fix.`;
     nPulling = true;
     try {
       const r = await mcp.callTool("Notion", "notion-query-data-sources", { data: { mode: "rows", data_source_url: "collection://" + notionCfg.ds, limit: 100,
-        filter_properties: ["Task", "Done", "Due", "Pile", "Life area", "App ID"],
+        filter_properties: ["Task", "Done", "Due", "Pile", "Life area", "App ID", ...(notionCfg.museCols ? ["Muse status", "Muse result", "Added by"] : [])],
         filter: { type: "group", operator: "or", filters: [
           { type: "property", property: "Done", propertyType: "checkbox", operator: "checkbox_is", value: { type: "exact", value: false } },
           { type: "property", property: "App ID", propertyType: "text", operator: "is_empty" },
@@ -1598,14 +1602,17 @@ If pass is false, note says in one or two sentences what to fix.`;
       const n = newTask(f.title);
       Object.assign(n, { notionId: pid, notionUrl: nSafe(String(row.url || "").split("?")[0]), due: f.due || ymd(new Date()), time: f.time, dueAuto: false,
         area: AREAS.includes(f.area) ? f.area : null, pile: PILES[f.pile] ? f.pile : null, status: PILES[f.pile] ? "queued" : "inbox" });
+      // A task Muse adds goes straight onto your list in "Only I can do it" (no helpers, no Claude usage).
+      if (String(row["Added by"] || "") === "Muse") Object.assign(n, { addedBy: "Muse", pile: PILES[f.pile] ? f.pile : "me", area: n.area || "home", status: "your_turn", quick: true, weight: "light" });
       save(n); return "added";
     }
     if (t.notionId && pid && !samePage(pid, t.notionId)) { if (appId && f.title) markStray(pid); return ""; }
-    if (busy.has(t.id) || !t.notionSig) return "";
+    const mk = museFromRow(t, row);
+    if (busy.has(t.id) || !t.notionSig) return mk;
     let sent = null;
     try { sent = notionFields(JSON.parse(t.notionSig)); } catch (e) { return ""; }
-    if (!sent || sameNotion(f, sent)) return "";
-    if (!sameNotion(notionFields(notionProps(t)), sent)) return "";
+    if (!sent || sameNotion(f, sent)) return mk;
+    if (!sameNotion(notionFields(notionProps(t)), sent)) return mk;
     if (f.title !== sent.title) t.title = f.title.slice(0, 200);
     const whenChanged = f.due !== sent.due || f.time !== sent.time;
     if (whenChanged) { t.due = f.due; t.time = f.time; t.dueAuto = false; }
@@ -2961,6 +2968,83 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
     finally { nUsageBusy = false; }
   }
 
+  /* ---------- Muse, through Notion ---------- */
+  // "Hand to Muse" sets the task's row in your Notion database to Muse status "For Muse". Muse (Meta's agent,
+  // with its own Notion access and your standing instructions) sets "Muse working", then "Done by Muse" with
+  // what it did in "Muse result", or "Muse needs you" with a question. The app reads those on its regular
+  // Notion read-back. The app only ever writes the Muse columns when you hand a task over, take it back or
+  // answer Muse, so it never overwrites Muse's updates. Muse acts with its own permissions, not the app's.
+  const MUSE_STATES = { "For Muse": "for", "Muse working": "working", "Done by Muse": "done", "Muse needs you": "needs" };
+  const museStateText = s => ({ for: "waiting to pick it up", working: "working on it", done: "done", needs: "needs you" })[s] || s;
+  const museBusy = new Set();
+  async function ensureMuseCols() {
+    if (!notionCfg || notionCfg.museCols || !mcp) return !!(notionCfg && notionCfg.museCols);
+    try {
+      const { str } = nParse(await mcp.callTool("Notion", "notion-fetch", { id: "collection://" + notionCfg.ds }));
+      if (!/"Muse status"/.test(str)) await mcp.callTool("Notion", "notion-update-data-source", { data_source_id: notionCfg.ds,
+        statements: `ADD COLUMN "Muse status" SELECT('For Muse':purple, 'Muse working':blue, 'Done by Muse':green, 'Muse needs you':orange); ADD COLUMN "Muse result" RICH_TEXT; ADD COLUMN "Added by" SELECT('Muse':purple)` });
+    } catch (e) { return false; }
+    notionCfg = Object.assign({}, notionCfg, { museCols: true }); col && col.doc("_notion").set(notionCfg).catch(() => {});
+    return true;
+  }
+  function museFromRow(t, row) {
+    if (!notionCfg || !notionCfg.museCols || !t.muse || t.status === "complete") return "";
+    const st = MUSE_STATES[String(row["Muse status"] || "")], res = cleanText(String(row["Muse result"] || ""), 4000);
+    if (!st || st === "for" || (st === t.muse.state && res === (t.muse.result || ""))) return "";
+    t.muse = Object.assign({}, t.muse, { state: st, result: res, at: Date.now() });
+    if (st === "done") { Object.assign(t, { status: "done", result: res || "Muse marked this done.", yourPart: "", note: "", finishedAt: Date.now() }); toast("Muse finished #" + pad(t.num) + ": " + t.title + "."); }
+    else if (st === "needs") { t.status = "flagged"; t.note = ""; t.muse.result = res || "Open the task in Notion to see what Muse needs."; toast("Muse has a question about #" + pad(t.num) + "."); }
+    save(t); return "changed";
+  }
+  async function museWrite(t, props) {
+    await mcp.callTool("Notion", "notion-update-page", { page_id: t.notionId, command: "update_properties", properties: props });
+  }
+  async function handToMuse(t, answer) {
+    if (museBusy.has(t.id)) return;
+    if (!mcp || !notionCfg) { toast("Muse works through Notion. Click Copy tasks to Notion first."); return; }
+    if (!t.notionId) { toast("This task isn't in Notion yet. Try again in a minute."); notionQueue(t.id, 500); return; }
+    museBusy.add(t.id); render();
+    try {
+      if (!(await ensureMuseCols())) throw { code: "no_columns" };
+      await museWrite(t, { "Muse status": "For Muse", "Muse result": answer ? "Answer from you: " + answer : "" });
+      const cur = tasks.get(t.id) || t;
+      // Keep the helpers off it while it's with Muse.
+      if (cur.status === "queued" || cur.status === "inbox" || cur.status === "flagged") cur.status = "your_turn";
+      cur.muse = { state: "for", result: answer ? "Answer from you: " + answer : "", at: Date.now() }; cur.note = "";
+      save(cur); toast(answer ? "Sent your answer to Muse." : "Handed to Muse. It shows up in Notion as For Muse.");
+    } catch (e) { toast(e && e.code === "no_columns" ? "Couldn't add the Muse columns in Notion. Try again." : mcpMessage(e, "Notion")); }
+    finally { museBusy.delete(t.id); render(); }
+  }
+  async function takeBackFromMuse(t) {
+    if (museBusy.has(t.id) || !t.notionId) return;
+    museBusy.add(t.id); render();
+    try {
+      await museWrite(t, { "Muse status": null });
+      const cur = tasks.get(t.id) || t; cur.muse = null; if (cur.status === "flagged") { cur.status = "your_turn"; cur.note = ""; }
+      save(cur); toast("Taken back from Muse.");
+    } catch (e) { toast(mcpMessage(e, "Notion")); }
+    finally { museBusy.delete(t.id); render(); }
+  }
+  function museBlock(t) {
+    if (demo || !notionCfg || !mcp || t.team || t.status === "team" || t.status === "team_suggest") return null;
+    const m = t.muse, busyNow = museBusy.has(t.id);
+    if (!m) {
+      if (t.status === "complete" || t.status === "done" || busy.has(t.id)) return null;
+      return h("div", { class: "btns" }, h("button", { class: "btn", type: "button", disabled: busyNow, text: busyNow ? "Handing to Muse…" : "Hand to Muse", onclick: () => handToMuse(t) }));
+    }
+    const kids = [h("span", { class: "eyebrow", text: "Muse · " + museStateText(m.state) })];
+    if (m.result && m.state !== "done") kids.push(h("p", { class: m.state === "needs" ? "note" : "wrote", text: m.result }));
+    if (m.state === "needs" && t.status !== "complete") {
+      const ans = h("input", { type: "text", id: "museAns-" + t.id, placeholder: "Your answer for Muse", "aria-label": "Your answer for Muse", maxlength: "600" });
+      kids.push(h("div", { class: "btns" }, ans,
+        h("button", { class: "btn primary", type: "button", disabled: busyNow, text: "Send to Muse", onclick: () => { const v = cleanText(ans.value, 600); if (!v) { toast("Write your answer first."); return; } handToMuse(t, v); } }),
+        h("button", { class: "btn", type: "button", disabled: busyNow, text: "Take it back", onclick: () => takeBackFromMuse(t) })));
+    } else if (m.state === "for" || m.state === "working") {
+      kids.push(h("div", { class: "btns" }, h("button", { class: "btn", type: "button", disabled: busyNow, text: "Take it back", onclick: () => takeBackFromMuse(t) })));
+    }
+    return h("div", { class: "block" }, kids);
+  }
+
   /* ---------- Your Google Calendar → tasks ---------- */
   // When it's on, the app reads your calendar every 5 minutes while it's open and adds your own events for the
   // next few days as tasks with their times ("only I can do it", no helpers). They already are in Calendar, so
@@ -3716,7 +3800,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
         render();
         // Once the saved tasks are in, copy anything new or changed to Notion.
         if (!snap.metadata.fromCache) { rollRepeats(); if (!teamTimer) teamWatchSoon(5000); if (!calTimer) calSoon(3000); }
-        if (notionCfg && !notionPrimed && !snap.metadata.fromCache) { notionPrimed = true; ensureTaskUsageCols().finally(() => { for (const id of tasks.keys()) notionQueue(id, 2500); }); setTimeout(() => notionPull(true), 4000); }
+        if (notionCfg && !notionPrimed && !snap.metadata.fromCache) { notionPrimed = true; ensureTaskUsageCols().finally(() => { for (const id of tasks.keys()) notionQueue(id, 2500); ensureMuseCols(); }); setTimeout(() => notionPull(true), 4000); }
       }, () => { clearTimeout(slow); notice("Your saved tasks can't be loaded right now. New tasks won't be kept."); col = null; });
     } else {
       notes.push("Tasks aren't being saved in this view.");
