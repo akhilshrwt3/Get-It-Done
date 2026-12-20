@@ -642,7 +642,7 @@ textarea.edit-field{min-height:220px;resize:vertical}
   }
 
   // Notion copy: how a task becomes a row in the Get It Done database (see notionPush in the page script).
-  const N_STATUS = { team_suggest: "Needs your OK", muse_suggest: "Needs your OK", team: "Doer working", inbox: "New", queued: "Sorted", doing: "Doer working", checking: "Checking", done: "Done by agent",
+  const N_STATUS = { team_suggest: "Needs your OK", muse_suggest: "Needs your OK", duet_suggest: "Needs your OK", team: "Doer working", inbox: "New", queued: "Sorted", doing: "Doer working", checking: "Checking", done: "Done by agent",
     your_turn: "Your turn", needs_ok: "Needs your OK", approved: "Approved", flagged: "Needs a look", complete: "Complete" };
   const N_PILE = { agent: "Agent does it", together: "We do it together", me: "Only I can do it" };
   const N_DAY = /^\d{4}-\d{2}-\d{2}$/, N_TIME = /^\d{2}:\d{2}$/;
@@ -777,6 +777,7 @@ textarea.edit-field{min-height:220px;resize:vertical}
     complete: ["Complete", "good"],
     team_suggest: ["Team suggested", "ok"],
     muse_suggest: ["Muse suggested", "ok"],
+    duet_suggest: ["Duet suggested", "ok"],
     team:     ["Team working", "working"]
   };
   const SAVED = new Set(["done", "your_turn", "needs_ok", "approved", "complete"]);
@@ -1061,14 +1062,18 @@ time: a clock time as HH:MM in 24-hour time if the entry gives one, including "a
 repeat_until: if the entry says it repeats until a day ("daily till Friday", "every weekday until the 15th", "every day this week"), that last day as YYYY-MM-DD, otherwise "".
 repeat_days: with repeat_until, which days: "" for every day, "weekdays", "weekends", or day names like "mon,wed,fri".
 weight: "light" for a simple item (a reminder, a short checklist, a quick note), "heavy" for a big piece of work, otherwise "normal".
-muse: true only when the task needs Instagram, Facebook or WhatsApp, or a real-world action with the person's own accounts: placing or tracking an order, a booking, a refund, a cancellation or a subscription change. Otherwise false. Never true together with team.
-team: true only for a big task that needs research with current facts or several separate parts (a market study, comparing many options, researching a trip). A small team of helpers would work on it in the background. Most tasks are false. Never true for the "me" pile.
-brief: when team is true, a brief for the team in 2 to 4 short sentences: the goal, the scope, what the finished result should contain and how to tell it's done well. Leave out personal details such as names, addresses, phone numbers or emails. Otherwise "".
+route: who is the best fit. Most tasks are "doer" (the quick helper drafts it, or it's simply the person's). The others:
+- "team": a big task that needs research with current facts or several separate parts, giving a short report with sources (a market study, comparing many options, researching a trip). Starts at once. Never for the "me" pile.
+- "muse": needs Instagram, Facebook or WhatsApp. Muse checks only a few times a day.
+- "duet": an errand on websites or the person's own accounts, email or calendar that research alone can't do: checking availability for their address, getting quotes, filling forms, preparing a booking, an order, a refund, a cancellation or a subscription change (never paying). Duet checks only a few times a day.
+When more than one fits, choose the faster and more efficient one: the quick helper and the team start at once, Muse and Duet only a few times a day.
+why: when route isn't "doer", one short sentence for the person on why it's the best fit. Otherwise "".
+brief: when route isn't "doer", a brief in 2 to 4 short sentences: the goal, the scope, what the finished result should contain and how to tell it's done well. Leave out personal details such as names, addresses, phone numbers or emails. Otherwise "".
 
 Entries:
 ${JSON.stringify(entries)}
 
-Reply with only a JSON array of objects like {"entry": "<id>", "title": "...", "pile": "agent", "area": "home", "due": "", "time": "", "repeat_until": "", "repeat_days": "", "weight": "normal", "muse": false, "team": false, "brief": ""}.`;
+Reply with only a JSON array of objects like {"entry": "<id>", "title": "...", "pile": "agent", "area": "home", "due": "", "time": "", "repeat_until": "", "repeat_days": "", "weight": "normal", "route": "doer", "why": "", "brief": ""}.`;
     try {
       const out = await sample.json(prompt, Object.assign({}, modeCfg().sorter, { cache: false, signal: ctl.signal, role: "sorter", taskIds: list.map(t => t.id) }));
       if (!Array.isArray(out)) throw { code: "invalid_json" };
@@ -1084,10 +1089,13 @@ Reply with only a JSON array of objects like {"entry": "<id>", "title": "...", "
           applySorterDates(target, r);
           target.weight = ["light", "normal", "heavy"].includes(r.weight) ? r.weight : "normal";
           target.status = "queued";
-          const brief = cleanText(r.brief, 800);
-          if (r.team === true && brief && target.pile !== "me" && !target.quick && !target.repeatUntil) { target.teamBrief = brief; target.status = "team_suggest"; }
+          const brief = cleanText(r.brief, 800), route = String(r.route || (r.team === true ? "team" : r.muse === true ? "muse" : "doer"));
+          // A suggestion only: nothing goes to the team, Muse or Duet until you click.
+          const canSuggest = !target.quick && !target.repeatUntil && !agentOf(target);
+          if (canSuggest && route === "team" && brief && target.pile !== "me") Object.assign(target, { teamBrief: brief, routeWhy: cleanText(r.why, 240), status: "team_suggest" });
+          else if (canSuggest && (route === "muse" || route === "duet") && notionCfg) Object.assign(target, { teamBrief: brief, routeWhy: cleanText(r.why, 240), status: route + "_suggest" });
           // Muse only ever gets a task after you click Hand to Muse: the Sorter can only suggest it.
-          else if (r.muse === true && notionCfg && !target.quick && !target.repeatUntil && !agentOf(target)) target.status = "muse_suggest";
+
           save(target); made++;
         });
       }
@@ -2464,14 +2472,8 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
       patching: "Checker updating the report", checked: "done and checked", concerns: "checked, with concerns", failed: "stopped", stuck: "taking too long" })[tm.state] || tm.state;
   }
   const teamToday = () => [...tasks.values()].filter(x => x.team && x.team.startedDay === ymd(new Date())).length;
-  function teamButtons(t) {
-    return [
-      h("button", { class: "btn primary", type: "button", text: "Send to team", disabled: teamBusy.has(t.id), onclick: () => sendToTeam(t) }),
-      h("button", { class: "btn", type: "button", text: "Quick Doer instead", onclick: () => { t.status = "queued"; t.teamBrief = ""; save(t); toast("Queued for the quick Doer. Press Get it Done."); } })];
-  }
   function teamBlock(t) {
-    if (t.status === "team_suggest") return h("div", { class: "block" }, h("span", { class: "eyebrow", text: "The Sorter suggests the team" }),
-      h("p", { class: "yours", text: t.teamBrief || "" }), h("div", { class: "btns" }, teamButtons(t)));
+    if (SUGGEST.has(t.status)) return null;
     const tm = t.team; if (!tm) return null;
     const pst = p => p.accepted ? ["Done", "done"] : p.status === "Fix needed" ? ["Fixing", "fix"] : p.status === "Failed" ? ["Failed", "bad"] : p.status === "Done" ? ["Checking", ""] : ["Working", ""];
     const kids = [h("span", { class: "eyebrow", text: "Team · " + teamStateText(tm) }), h("p", { class: "wrote", text: "Brief: " + (tm.brief || "") })];
@@ -2532,7 +2534,8 @@ Rules you must follow:
 - Don't create files, scheduled tasks or anything else.`;
   }
   async function sendToTeam(t) {
-    if (teamBusy.has(t.id) || t.status !== "team_suggest") return;
+    if (teamBusy.has(t.id) || !SUGGEST.has(t.status)) return;
+    if (!t.teamBrief) t.teamBrief = cleanText(t.title + (t.text && t.text !== t.title ? ". " + t.text : ""), 800);
     const cfg = teamCfg();
     if (!mcp || !sample || !col) { toast("The team only works when this page is open on claude.ai."); return; }
     if (!notionCfg) { toast("The team works through Notion. Click Copy tasks to Notion first."); return; }
@@ -3056,7 +3059,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
       await agentWrite(t, { [A.name + " status"]: "For " + A.name, [A.name + " result"]: note });
       const cur = tasks.get(t.id) || t;
       // Keep the helpers off it while it's with the agent.
-      if (cur.status === "queued" || cur.status === "inbox" || cur.status === "flagged" || cur.status === "muse_suggest" || cur.status === "team_suggest") { cur.status = "your_turn"; cur.teamBrief = cur.teamBrief || ""; }
+      if (cur.status === "queued" || cur.status === "inbox" || cur.status === "flagged" || SUGGEST.has(cur.status)) cur.status = "your_turn";
       cur[k] = { state: "for", result: note, at: Date.now() }; cur.note = "";
       save(cur); toast(answer ? "Sent your answer to " + A.name + "." : "Handed to " + A.name + ". It shows up in Notion as For " + A.name + ".");
     } catch (e) { toast(e && e.code === "no_columns" ? "Couldn't add the " + A.name + " columns in Notion. Try again." : mcpMessage(e, "Notion")); }
@@ -3075,14 +3078,8 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
   }
   // Kept for the parts of the app that talk about Muse by name.
   const handToMuse = (t, answer) => handToAgent("muse", t, answer);
-  const MUSE_WHY = "The Sorter suggests Muse for this: it needs Instagram, Facebook or WhatsApp, or an action with your own accounts. Nothing goes to Muse unless you click Hand to Muse.";
   // Keep it: the task stays with you and the app, as if it hadn't been suggested.
-  function keepFromMuse(t) { t.status = t.pile === "me" ? "your_turn" : "queued"; save(t); toast(t.status === "queued" ? "Kept here. Press Get it Done for the helpers." : "Kept on your list."); }
-  function museButtons(t) {
-    const busyNow = agentBusy.has(t.id);
-    return [h("button", { class: "btn primary", type: "button", disabled: busyNow, text: busyNow ? "Handing to Muse…" : "Hand to Muse", onclick: () => handToMuse(t) }),
-      h("button", { class: "btn", type: "button", text: "Keep it", onclick: () => keepFromMuse(t) })];
-  }
+  function keepFromMuse(t) { t.status = t.pile === "me" ? "your_turn" : "queued"; save(t); toast(t.status === "queued" ? "Queued for the quick Doer. Press Get it Done." : "Kept on your list."); }
   const agentAsks = t => { const k = agentOf(t); return !!(k && t[k].state === "needs" && t.status !== "complete"); };
   const museAsks = agentAsks;
   // The agent's question, with the answer box, right in Waiting for your OK.
@@ -3106,12 +3103,26 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
       h("div", { class: "btns" }, h("button", { class: "btn", type: "button", onclick: () => showTask(t.id), text: "Open" })));
   }
   const duetBtn = t => h("button", { class: "btn", type: "button", disabled: agentBusy.has(t.id), text: "Hand to Duet instead", onclick: () => handToAgent("duet", t) });
+  // The Sorter's recommendation comes first; the other options sit beside it. Nothing moves until you click.
+  const SUGGEST = new Set(["team_suggest", "muse_suggest", "duet_suggest"]);
+  const ROUTE_NAME = { team: "the team", muse: "Muse", duet: "Duet" };
+  const routeOf = t => t.status.replace("_suggest", "");
+  const ROUTE_WHY = { team: "It needs research with current facts, and the team starts right away.", muse: "It needs Instagram, Facebook or WhatsApp.", duet: "It's an errand on websites or your own accounts." };
+  const routeText = t => "Recommended: " + ROUTE_NAME[routeOf(t)] + ". " + (t.routeWhy || ROUTE_WHY[routeOf(t)]) + (routeOf(t) === "team" && t.teamBrief ? " Brief: " + t.teamBrief : "") + " Nothing goes anywhere until you choose.";
+  function routeButtons(t) {
+    const rec = routeOf(t), busyNow = agentBusy.has(t.id) || teamBusy.has(t.id), agentsOk = !!(notionCfg && mcp);
+    const opt = { team: t.pile !== "me" ? ["Send to team", () => sendToTeam(t)] : null,
+      muse: agentsOk ? ["Hand to Muse", () => handToAgent("muse", t)] : null,
+      duet: agentsOk ? ["Hand to Duet", () => handToAgent("duet", t)] : null };
+    const order = [rec, ...["team", "duet", "muse"].filter(x => x !== rec)].filter(x => opt[x]);
+    return [...order.map((x, i) => h("button", { class: "btn" + (i === 0 ? " primary" : ""), type: "button", disabled: busyNow, text: opt[x][0] + (i === 0 ? " (recommended)" : ""), onclick: opt[x][1] })),
+      h("button", { class: "btn", type: "button", text: t.pile === "me" ? "Keep it" : "Quick Doer instead", onclick: () => keepFromMuse(t) })];
+  }
   function museBlock(t) {
     if (demo || !notionCfg || !mcp || t.team || t.status === "team") return null;
     const k = agentOf(t), busyNow = agentBusy.has(t.id);
-    // Whatever the Sorter suggested, you can still give the task to Duet.
-    if (t.status === "team_suggest") return k ? null : h("div", { class: "btns" }, duetBtn(t));
-    if (t.status === "muse_suggest" && !k) return h("div", { class: "block" }, h("span", { class: "eyebrow", text: "The Sorter suggests Muse" }), h("p", { class: "yours", text: MUSE_WHY }), h("div", { class: "btns" }, museButtons(t), duetBtn(t)));
+    if (SUGGEST.has(t.status) && !k) return h("div", { class: "block" }, h("span", { class: "eyebrow", text: "The Sorter recommends " + ROUTE_NAME[routeOf(t)] }),
+      h("p", { class: "yours", text: routeText(t) }), h("div", { class: "btns" }, routeButtons(t)));
     if (!k) {
       if (t.status === "complete" || t.status === "done" || busy.has(t.id)) return null;
       return h("div", { class: "btns" }, AGENT_KEYS.map(a => h("button", { class: "btn", type: "button", disabled: busyNow, text: busyNow ? "Handing over…" : "Hand to " + AGENTS[a].name, onclick: () => handToAgent(a, t) })));
@@ -3680,7 +3691,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
     if (museAsks(t)) return museAskItem(t);
     const copyBtn = h("button", { class: "btn", type: "button", text: "Copy" });
     copyBtn.addEventListener("click", () => copy(t.result, copyBtn));
-    const btns = demo ? [...links(t), copyBtn] : t.status === "team_suggest" ? [...teamButtons(t).slice(0, 2), ...(notionCfg && mcp ? [duetBtn(t)] : [])] : t.status === "muse_suggest" ? [...museButtons(t), ...(notionCfg && mcp ? [duetBtn(t)] : [])]
+    const btns = demo ? [...links(t), copyBtn] : SUGGEST.has(t.status) ? routeButtons(t)
       : approved
       ? [...links(t), copyBtn, h("button", { class: "btn primary", type: "button", onclick: () => markComplete(t), text: "Mark sent" })]
       : [h("button", { class: "btn primary", type: "button", onclick: e => approve(t, e.currentTarget), text: approveLabel(t) }), copyBtn];
@@ -3688,12 +3699,12 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
     return h("div", { class: "ok-item" },
       h("div", { class: "lbl" }, h("span", { class: "num", text: "#" + pad(t.num) }), h("span", { text: t.okLabel || t.title })),
       kinds(t),
-      h("p", { text: t.status === "team_suggest" ? "The Sorter suggests the team for this. Brief: " + (t.teamBrief || "") : t.status === "muse_suggest" ? MUSE_WHY : t.result }),
+      h("p", { class: SUGGEST.has(t.status) ? "museq" : "", text: SUGGEST.has(t.status) ? routeText(t) : t.result }),
       h("div", { class: "btns" }, btns));
   }
   function renderOk() {
     const byNum = (a, b) => a.num - b.num;
-    const list = [...tasks.values()].filter(t => (t.status === "needs_ok" || t.status === "team_suggest" || t.status === "muse_suggest" || museAsks(t)) && !busy.has(t.id)).sort(byNum);
+    const list = [...tasks.values()].filter(t => (t.status === "needs_ok" || SUGGEST.has(t.status) || museAsks(t)) && !busy.has(t.id)).sort(byNum);
     const sent = [...tasks.values()].filter(t => t.status === "approved").sort(byNum);
     const badge = $("okCount"); badge.textContent = String(list.length); badge.classList.toggle("zero", !list.length);
     const out = [];
