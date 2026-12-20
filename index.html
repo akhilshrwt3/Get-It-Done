@@ -64,6 +64,8 @@ body{background-color:var(--sky);color:var(--ink);font:17px/1.5 var(--font);-web
 .usage .ulimits{flex:1 0 100%;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
 .kind.team{background:#E6DEFC}
 .kind.muse{background:#FCE4F4}
+.ok-item .museq{font-weight:700}
+input.museans{flex:1 1 260px;min-width:0;padding:9px 12px;border:2px solid var(--ink);border-radius:12px;font:600 15px/1.2 var(--font);background:var(--paper);color:var(--ink)}
 .usage .uh{flex:1 0 100%;margin:6px 0 0;font:800 13px/1.2 var(--font);letter-spacing:.04em;text-transform:uppercase}
 .usage .ubars{flex:1 0 100%;display:grid;gap:6px}
 .usage .ubar{display:grid;grid-template-columns:80px minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
@@ -3037,6 +3039,26 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
     return [h("button", { class: "btn primary", type: "button", disabled: busyNow, text: busyNow ? "Handing to Muse…" : "Hand to Muse", onclick: () => handToMuse(t) }),
       h("button", { class: "btn", type: "button", text: "Keep it", onclick: () => keepFromMuse(t) })];
   }
+  const museAsks = t => !!(t.muse && t.muse.state === "needs" && t.status !== "complete");
+  // Muse's question, with the answer box, right in Waiting for your OK.
+  function museAnswerRow(t, idPrefix) {
+    const busyNow = museBusy.has(t.id);
+    const ans = h("input", { type: "text", id: idPrefix + t.id, placeholder: "Your answer for Muse", "aria-label": "Your answer for Muse", maxlength: "600", class: "museans hold" });
+    const send = () => { const v = cleanText(ans.value, 600); if (!v) { toast("Write your answer first."); ans.focus(); return; } handToMuse(t, v); };
+    ans.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); send(); } });
+    ans.addEventListener("blur", () => { if (pendingRender) setTimeout(() => { if (!document.activeElement || !document.activeElement.classList.contains("hold")) render(); }, 0); });
+    return h("div", { class: "btns" }, ans,
+      h("button", { class: "btn primary", type: "button", disabled: busyNow, text: busyNow ? "Sending…" : "Send to Muse", onclick: send }),
+      h("button", { class: "btn", type: "button", disabled: busyNow, text: "Take it back", onclick: () => takeBackFromMuse(t) }));
+  }
+  function museAskItem(t) {
+    return h("div", { class: "ok-item" },
+      h("div", { class: "lbl" }, h("span", { class: "num", text: "#" + pad(t.num) }), h("span", { text: t.title })),
+      kinds(t),
+      h("p", { class: "museq", text: "Muse asks: " + (t.muse.result || "open the task in Notion to see what it needs.") }),
+      museAnswerRow(t, "museOk-"),
+      h("div", { class: "btns" }, h("button", { class: "btn", type: "button", onclick: () => showTask(t.id), text: "Open" })));
+  }
   function museBlock(t) {
     if (demo || !notionCfg || !mcp || t.team || t.status === "team" || t.status === "team_suggest") return null;
     const m = t.muse, busyNow = museBusy.has(t.id);
@@ -3047,12 +3069,8 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
     }
     const kids = [h("span", { class: "eyebrow", text: "Muse · " + museStateText(m.state) })];
     if (m.result && m.state !== "done") kids.push(h("p", { class: m.state === "needs" ? "note" : "wrote", text: m.result }));
-    if (m.state === "needs" && t.status !== "complete") {
-      const ans = h("input", { type: "text", id: "museAns-" + t.id, placeholder: "Your answer for Muse", "aria-label": "Your answer for Muse", maxlength: "600" });
-      kids.push(h("div", { class: "btns" }, ans,
-        h("button", { class: "btn primary", type: "button", disabled: busyNow, text: "Send to Muse", onclick: () => { const v = cleanText(ans.value, 600); if (!v) { toast("Write your answer first."); return; } handToMuse(t, v); } }),
-        h("button", { class: "btn", type: "button", disabled: busyNow, text: "Take it back", onclick: () => takeBackFromMuse(t) })));
-    } else if (m.state === "for" || m.state === "working") {
+    if (m.state === "needs" && t.status !== "complete") kids.push(museAnswerRow(t, "museAns-"));
+    else if (m.state === "for" || m.state === "working") {
       kids.push(h("div", { class: "btns" }, h("button", { class: "btn", type: "button", disabled: busyNow, text: "Take it back", onclick: () => takeBackFromMuse(t) })));
     }
     return h("div", { class: "block" }, kids);
@@ -3605,6 +3623,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
     })));
   }
   function okItem(t, approved) {
+    if (museAsks(t)) return museAskItem(t);
     const copyBtn = h("button", { class: "btn", type: "button", text: "Copy" });
     copyBtn.addEventListener("click", () => copy(t.result, copyBtn));
     const btns = demo ? [...links(t), copyBtn] : t.status === "team_suggest" ? teamButtons(t).slice(0, 2) : t.status === "muse_suggest" ? museButtons(t)
@@ -3620,7 +3639,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
   }
   function renderOk() {
     const byNum = (a, b) => a.num - b.num;
-    const list = [...tasks.values()].filter(t => (t.status === "needs_ok" || t.status === "team_suggest" || t.status === "muse_suggest") && !busy.has(t.id)).sort(byNum);
+    const list = [...tasks.values()].filter(t => (t.status === "needs_ok" || t.status === "team_suggest" || t.status === "muse_suggest" || museAsks(t)) && !busy.has(t.id)).sort(byNum);
     const sent = [...tasks.values()].filter(t => t.status === "approved").sort(byNum);
     const badge = $("okCount"); badge.textContent = String(list.length); badge.classList.toggle("zero", !list.length);
     const out = [];
