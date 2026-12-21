@@ -1,0 +1,92 @@
+
+<div class="wrap">
+  <header class="hero">
+    <div class="hero-top">
+      <span class="date" id="date">Today</span>
+      <a class="nchip" id="notionLink" target="_blank" rel="noopener" hidden></a>
+      <button class="nchip" id="checkinChip" type="button" aria-expanded="false" aria-controls="ckPanel" hidden></button>
+      <button class="nchip" id="notionBtn" type="button" hidden></button>
+      <button class="nchip" id="calChip" type="button" aria-expanded="false" aria-controls="calPanel" hidden></button>
+      <button class="nchip" id="usageChip" type="button" aria-expanded="false" aria-controls="usagePanel" hidden></button>
+    </div>
+    <div class="ckpanel" id="ckPanel" hidden></div>
+    <div class="ckpanel" id="calPanel" hidden></div>
+    <div class="ckpanel usage" id="usagePanel" hidden></div>
+    <h1><span id="hello">Hello</span><span id="nameWrap" hidden>, <mark id="name"></mark></span>.</h1>
+    <p class="sub" aria-live="polite"><span id="weekDone">0 done</span> this week, about <b id="weekMin">0 min</b> back in your pocket <span class="est" title="The helpers' own estimate. You can change it on any task.">EST.</span></p>
+  </header>
+
+  <form class="adder" id="composer">
+    <label class="sr" for="chatInput">Add tasks</label>
+    <textarea id="chatInput" rows="2" placeholder="Add anything: a bill, a birthday, a call to make. Paste a whole list and each line becomes a task."></textarea>
+    <p class="partial" id="partial" aria-live="polite" hidden></p>
+    <div class="list" id="inbox" hidden></div>
+    <div class="adder-tools">
+      <label class="quick" for="quickToggle" title="Skip the Doer and Checker: the task just goes on your list, with a reminder if it has a time">
+        <input type="checkbox" id="quickToggle"> Just remind me</label>
+      <button class="linkbtn" id="tplBtn" type="button" aria-expanded="false" aria-controls="tplPanel" hidden>Day templates</button>
+    </div>
+    <div class="tpl" id="tplPanel" hidden></div>
+    <div class="adder-foot">
+      <p class="status" id="status" aria-live="polite"><span class="dot"></span><span id="statusText">Nothing on the list yet.</span></p>
+      <div class="adder-btns">
+        <button class="mic" id="mic" type="button" aria-pressed="false" hidden title="Speak your tasks. Say &quot;next task&quot; to start a new one."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span class="mic-label">Dictate</span></button>
+        <button class="add" type="submit">Add</button>
+        <button class="go" id="go" type="button"><span id="goLabel">Get it Done</span> <span aria-hidden="true">→</span></button>
+      </div>
+    </div>
+  </form>
+
+  <section class="next" id="next" aria-label="Up next" hidden></section>
+
+  <section class="timers" id="timers" aria-label="Running timers" hidden></section>
+
+  <div class="notice" id="notice" hidden></div>
+
+  <section class="crew quiet" id="crew" aria-label="Helpers">
+    <div class="helper" id="h-sorter"><div class="ring">S</div><div><div class="hd"><h3>Sorter</h3><span class="state">Idle</span></div><p class="role">Picks the pile and the life area</p><p class="now">Waiting for new tasks</p></div></div>
+    <div class="helper" id="h-doer"><div class="ring">D</div><div><div class="hd"><h3>Doer</h3><span class="state">Idle</span></div><p class="role">Does the work, two tasks at a time</p><p class="now">Waiting for sorted tasks</p></div></div>
+    <div class="helper" id="h-checker"><div class="ring">C</div><div><div class="hd"><h3>Checker</h3><span class="state">Idle</span></div><p class="role">Double-checks the Doer's work</p><p class="now">Nothing to check yet</p></div></div>
+  </section>
+
+  <div class="views" role="group" aria-label="How to show your tasks">
+    <button class="chip" id="viewToday" type="button" aria-pressed="true">Today</button>
+    <button class="chip" id="viewPiles" type="button" aria-pressed="false">All piles</button>
+  </div>
+
+  <section class="todayv" id="todayView" aria-label="Today"></section>
+
+  <div class="main" id="mainPiles">
+    <section class="board" aria-label="Your tasks">
+      <div class="filters" id="filters" role="group" aria-label="Filter by life area"></div>
+      <div class="piles" id="piles"></div>
+    </section>
+
+  </div>
+
+  <aside class="rail">
+      <section class="panel ok" aria-label="Waiting for your OK">
+        <div class="panel-hd"><h2>Waiting for your OK</h2><span class="badge zero" id="okCount">0</span></div>
+        <div class="ok-list" id="okList"></div>
+        <div class="lock">Nothing is ever sent. Approve saves emails as Gmail drafts and adds events to your calendar only, with no invites. Tasks with a time get a reminder in your Google Calendar on their own, also with no invites.</div>
+      </section>
+  </aside>
+
+  <section class="history" aria-label="Your history">
+    <div class="history-hd">
+      <div>
+        <span class="eyebrow">Nothing is thrown away</span>
+        <h2>What you got done</h2>
+      </div>
+      <div class="periods" id="periods" role="group" aria-label="Pick a time range"></div>
+    </div>
+    <div class="review" id="review" hidden></div>
+    <div class="tiles" id="histTiles"></div>
+    <div class="legend" aria-hidden="true"><span><i class="sw all"></i>All tasks</span><span><i class="sw fin"></i>Completed</span></div>
+    <div class="chart" id="histChart" aria-hidden="true"></div>
+    <div class="days" id="histList"></div>
+  </section>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<div class="alarm" id="alarm" role="alertdialog" aria-modal="false" aria-labelledby="alarmTitle" hidden></div>
+

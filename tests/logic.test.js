@@ -1,6 +1,6 @@
-// Tests for the task logic in index.html (the <script id="gid-logic"> block).
+// Tests for the task logic: src/logic/task-logic.js, which the build puts in index.html as <script id="gid-logic">.
 // Run with: npm test   (or: node --test)
-// The page stays one self-contained file, so the tests read that block out of index.html and run it.
+// The tests read that block out of the built index.html, so they test exactly what gets published.
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
