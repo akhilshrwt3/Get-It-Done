@@ -195,8 +195,26 @@
   }
   const sameNotion = (a, b) => !!a && !!b && a.title === b.title && a.done === b.done && a.due === b.due && a.time === b.time && a.pile === b.pile && a.area === b.area;
 
+  /* Guardrail alerts: Muse or Duet adds a Notion row whose Task starts with "Guardrail:" when it stops at a step
+     only you may take (booking, paying, sending, submitting a form, sharing your details). Such a row is an alert,
+     never a task. Leading symbols (like ⚠️) and "Guardrail alert:" or a dash instead of the colon are fine. */
+  const GUARD_RE = /^[^A-Za-z0-9]*guardrail(?:\s+alert)?\s*[:\-\u2013\u2014]\s*([\s\S]*)$/i;
+  // The alert's text, or null when the title isn't a guardrail alert.
+  function guardrailText(title) {
+    const m = String(title || "").trim().match(GUARD_RE);
+    return m ? (m[1].trim() || "No details given. Open the row in Notion.") : null;
+  }
+  // Adds an alert once per Notion row, newest first, keeping the last 50 (open alerts are never dropped).
+  function addGuardrail(list, alert) {
+    const arr = Array.isArray(list) ? list : [];
+    if (!alert || !alert.pid || arr.some(a => a.pid === alert.pid)) return arr;
+    const all = [alert, ...arr], open = all.filter(a => !a.dismissedAt), old = all.filter(a => a.dismissedAt);
+    return [...open, ...old.slice(0, Math.max(0, 50 - open.length))].sort((a, b) => (b.at || 0) - (a.at || 0));
+  }
+  const openGuardrails = list => (Array.isArray(list) ? list : []).filter(a => a && !a.dismissedAt);
+
   root.GidLogic = { two, ymd, DATE_RE, TIME_RE, dueDays, dueText, splitLines, applySorterDates, withDefaultDue,
     NEXT_RANK, nextKey, pickNext, doneTime, periodStart, dayOf, historySets, restingRepeat,
     dayPlus, cleanDays, parseRepeatDays, repeatsOn, nextRepeatDay, repeatLabel, rruleFor, repeatStreak, notionFields, sameNotion,
-    N_SCHEMA, notionProps, notionBody, nHash, WEEKDAYS, WEEKENDS, DAY_SHORT };
+    N_SCHEMA, notionProps, notionBody, nHash, WEEKDAYS, WEEKENDS, DAY_SHORT, guardrailText, addGuardrail, openGuardrails };
 })(typeof window !== "undefined" ? window : globalThis);

@@ -20,4 +20,4 @@ Get It Done is a personal to-do app that runs as a Claude artifact. The publishe
 
 ## Where things are
 
-See `docs/architecture.md` for the full map and task flow. In short: `src/helpers/` Sorter, Doer, Checker and team; `src/agents/` Muse and Duet; `src/integrations/` Gmail, Calendar, Notion; `src/features/` check-in, review, templates, timers, usage, repeats, demo, dictation; `src/ui/` drawing the board; `src/core/` start-up and saving.
+See `docs/architecture.md` for the full map and task flow. In short: `src/helpers/` Sorter, Doer, Checker and team; `src/agents/` Muse and Duet; `src/integrations/` Gmail, Calendar, Notion; `src/features/` check-in, review, templates, timers, usage, repeats, demo, dictation, guardrail alerts; `src/ui/` drawing the board; `src/core/` start-up and saving.

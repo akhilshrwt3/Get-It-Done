@@ -256,3 +256,32 @@ test("notionFields reads a row back in local time", () => {
   const g = L.notionFields({ "Task": "x", "Done": "__YES__", "date:Due:start": "2026-12-09", "date:Due:is_datetime": 0 });
   assert.equal(g.due, "2026-12-09"); assert.equal(g.time, ""); assert.equal(g.done, true);
 });
+
+test("guardrailText spots guardrail rows from Muse and Duet", () => {
+  assert.equal(L.guardrailText("Guardrail: stopped before paying for tickets"), "stopped before paying for tickets");
+  assert.equal(L.guardrailText("⚠️ Guardrail alert: tried to send an email"), "tried to send an email");
+  assert.equal(L.guardrailText("GUARDRAIL - form needs your address"), "form needs your address");
+  assert.equal(L.guardrailText("  Guardrail — booking stopped"), "booking stopped");
+  assert.match(L.guardrailText("Guardrail:"), /No details/);
+  assert.equal(L.guardrailText("Review my guardrails"), null);
+  assert.equal(L.guardrailText("Guardrails for the kids' tablet"), null);
+  assert.equal(L.guardrailText("Buy guardrail for the stairs: Tuesday"), null);
+  assert.equal(L.guardrailText(""), null);
+});
+
+test("addGuardrail adds each Notion row once, newest first, and never drops open alerts", () => {
+  let list = L.addGuardrail([], { pid: "a", text: "one", at: 1 });
+  list = L.addGuardrail(list, { pid: "b", text: "two", at: 2 });
+  list = L.addGuardrail(list, { pid: "a", text: "again", at: 3 });
+  assert.deepEqual(list.map(x => x.pid), ["b", "a"]);
+  assert.equal(L.addGuardrail(list, null), list);
+  let many = [];
+  for (let i = 0; i < 60; i++) many = L.addGuardrail(many, { pid: "o" + i, at: i });
+  assert.equal(many.length, 60, "open alerts are all kept");
+  const old = many.map(x => Object.assign({}, x, { dismissedAt: 1 }));
+  const after = L.addGuardrail(old, { pid: "new", at: 100 });
+  assert.equal(after.length, 50);
+  assert.equal(after[0].pid, "new");
+  assert.deepEqual(L.openGuardrails(after).map(x => x.pid), ["new"]);
+  assert.deepEqual(L.openGuardrails(undefined), []);
+});

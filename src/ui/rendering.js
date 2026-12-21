@@ -232,7 +232,7 @@
     const ae = document.activeElement;
     if (!force && ae && ae.classList && ae.classList.contains("hold")) { pendingRender = true; renderTop(); renderNext(); return; }
     pendingRender = false;
-    renderTop(); renderNext(); renderFilters(); renderInbox(); renderPiles(); renderOk(); renderHelpers(); renderHistory(); renderNotion(); renderToday(); renderTemplates(); renderReview(); renderCheckin(); renderUsage(); renderCal();
+    renderTop(); renderNext(); renderFilters(); renderInbox(); renderPiles(); renderOk(); renderHelpers(); renderHistory(); renderNotion(); renderToday(); renderTemplates(); renderReview(); renderCheckin(); renderUsage(); renderCal(); renderGuardrails();
     if (tasks.size) pruneTimers();
     renderTimers();
   }

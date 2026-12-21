@@ -1,7 +1,7 @@
 (() => {
   const { two, ymd, DATE_RE, TIME_RE, dueDays, dueText, splitLines, applySorterDates, withDefaultDue,
     doneTime, periodStart, dayOf, historySets, restingRepeat: restingRepeatIn,
-    dayPlus, cleanDays, parseRepeatDays, repeatsOn, nextRepeatDay, repeatLabel, rruleFor, repeatStreak, notionFields, sameNotion, N_SCHEMA, notionProps, notionBody, nHash, WEEKDAYS, WEEKENDS, DAY_SHORT } = window.GidLogic;
+    dayPlus, cleanDays, parseRepeatDays, repeatsOn, nextRepeatDay, repeatLabel, rruleFor, repeatStreak, notionFields, sameNotion, N_SCHEMA, notionProps, notionBody, nHash, WEEKDAYS, WEEKENDS, DAY_SHORT, guardrailText, addGuardrail, openGuardrails } = window.GidLogic;
   const AREAS = ["work", "home", "family", "money", "health"];
   const PILES = {
     agent:    { name: "Agent does it",   hint: "Finished for you, start to end" },

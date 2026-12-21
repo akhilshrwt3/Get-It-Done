@@ -20,9 +20,10 @@
           { type: "property", property: "Due", propertyType: "date", operator: "date_is_on_or_after", value: { type: "relative", value: "one_week_ago" } }] } } });
       const { obj } = nParse(r);
       const rows = (obj && (obj.results || obj.rows)) || [];
-      let changed = 0, added = 0;
-      for (const row of rows) { const k = applyNotionRow(row); if (k === "changed") changed++; else if (k === "added") added++; }
-      if (added) toast(plural(added, "task") + " added from Notion. Press Get it Done to sort " + (added === 1 ? "it." : "them."));
+      let changed = 0, added = 0, alerts = 0;
+      for (const row of rows) { const k = applyNotionRow(row); if (k === "changed") changed++; else if (k === "added") added++; else if (k === "alert") alerts++; }
+      if (alerts) toast(alerts === 1 ? "A guardrail alert came in. It's at the top of the page." : alerts + " guardrail alerts came in. They're at the top of the page.", true);
+      else if (added) toast(plural(added, "task") + " added from Notion. Press Get it Done to sort " + (added === 1 ? "it." : "them."));
       else if (changed) toast(plural(changed, "change") + " from Notion applied.");
     } catch (e) { /* Reading back is a bonus: the copy to Notion keeps working without it. */ }
     finally { nPulling = false; nLastPull = Date.now(); }
@@ -34,7 +35,10 @@
     let t = appId ? tasks.get(appId) : null;
     if (!t && pid) t = [...tasks.values()].find(x => x.notionId === pid) || null;
     if (!t) {
-      if (appId || !pid || f.done) return "";
+      if (appId || !pid) return "";
+      // A "Guardrail:" row from Muse or Duet is an alert, not a task (see features/guardrail-alerts.js).
+      const g = guardrailRow(row, f, pid); if (g) return g === "alert" ? "alert" : "";
+      if (f.done) return "";
       const fromAgent = AGENT_KEYS.some(k => AGENTS[k].name === String(row["Added by"] || ""));
       if (fromAgent && findSame(f.title, f.due || ymd(new Date()), f.time)) { markStray(pid); return ""; }
       const n = newTask(f.title);
