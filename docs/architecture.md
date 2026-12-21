@@ -90,6 +90,7 @@ Get-It-Done/
 │   ├── features/              Check-in, weekly review, templates, timers, usage, repeats, demo mode, dictation, guardrail alerts.
 │   └── ui/                    Drawing the board: Today view, history, task cards, events.
 ├── scripts/build.js           Pastes the parts of src/ back into index.html. No dependencies.
+├── scripts/screenshots.js     Retakes the README screenshots with made-up tasks (needs Playwright; not part of the app).
 ├── tests/
 │   ├── logic.test.js          Tests for src/logic/task-logic.js (read from the built index.html).
 │   └── build.test.js          Fails if index.html doesn't match src/.

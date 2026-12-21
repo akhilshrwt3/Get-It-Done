@@ -18,7 +18,7 @@ The three piles:
 
 ## A look at the app
 
-![Get It Done: the greeting with the Notion, check-in and Team & usage chips, the add box, Up next, the three helpers, and the Today view with times, repeats, timers and a team suggestion](docs/images/screenshot-board.png)
+![Get It Done: the greeting with the Notion, check-in, Calendar and Team & usage chips, two guardrail alerts from Duet and Muse with Open in Notion and Dismiss, the add box, Up next, the three helpers, and the Today view with times, repeats, a team suggestion and a task added by Muse](docs/images/screenshot-board.png)
 
 ![Team & usage: the mode (Saver, Balanced, Best), tokens today and over 7 days, usage by section with measured helpers and estimated Sorter, Doer and Checker, the tasks that used the most, and the team limits](docs/images/screenshot-usage.png)
 
@@ -28,7 +28,7 @@ The three piles:
 
 <br clear="right">
 
-![Waiting for your OK with a Gmail draft and a team suggestion (Send to team or Quick Doer instead), and What you got done with the weekly review, totals, the chart and the day-by-day list](docs/images/screenshot-history.png)
+![Waiting for your OK with a Gmail draft, Muse stopped at a guardrail with an answer box, and a team suggestion with Hand to Duet and Hand to Muse; then What you got done with the weekly review, totals, the chart and the day-by-day list](docs/images/screenshot-history.png)
 
 *Screenshots use made-up example tasks.*
 
@@ -58,6 +58,7 @@ Connecting Gmail, Calendar, Notion, Muse, Duet and the team is optional and cove
 index.html        The built app (one file). Publish this; GitHub Pages serves it as the demo.
 src/              The same app split into parts: styles, ui, logic, core, helpers, agents, integrations, features.
 scripts/build.js  Pastes src/ back into index.html. No dependencies.
+scripts/screenshots.js  Retakes the README screenshots with made-up tasks (needs Playwright).
 tests/            Logic tests, and a check that index.html matches src/.
 docs/             Architecture, setup and features, plus screenshots.
 CLAUDE.md         Short guide for Claude when it works on this repo.
