@@ -1,8 +1,10 @@
 {
   "name": "get-it-done",
   "private": true,
-  "description": "Personal to-do app that runs as a Claude artifact. index.html is the whole app; this file only runs the tests.",
+  "description": "Personal to-do app that runs as a Claude artifact. index.html is the whole app, built from src/ by scripts/build.js.",
   "scripts": {
+    "build": "node scripts/build.js",
+    "check": "node scripts/build.js --check",
     "test": "node --test"
   }
 }
