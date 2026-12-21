@@ -90,6 +90,7 @@ Give the agent standing instructions like these (swap in Duet and its columns fo
 > - To add a task for me, create a row with the task in **Task** and **Added by** set to **Muse**.
 > - Only change the Muse status and Muse result columns on existing rows. Never edit the other columns, and never touch App ID.
 > - Prepare everything up to the final step, then stop and ask me. Never book, pay or buy, send emails, messages or posts, submit forms, or share my personal details. If a task needs one of those, set **Muse needs you** and say what's ready and what's left for me.
+> - Whenever a guardrail stops you, or you find something that crossed one, add a new row whose **Task** starts with `Guardrail:` followed by one sentence on what happened and where, with **Added by** set to **Muse**. Leave every other column empty.
 
 ### Guardrails
 
@@ -98,7 +99,19 @@ The agents act with their own permissions, so their limits live in their own ins
 - **Never** complete a booking or payment, send an email, message or post, submit a form, or share personal information. Prepare up to the final step and hand back.
 - Don't touch the app's own Gmail drafts or Calendar events, and don't add tasks for calendar events (the app already does that from Read my Calendar).
 - Edit only your own status and result columns on rows you were handed.
-- When a guardrail stops a task, record it in the Notion database (a row with **Added by** set to the agent) and set the task to **needs you**, so nothing is silently dropped.
+- When a guardrail stops a task, record it in the Notion database and set the task to **needs you**, so nothing is silently dropped.
+
+### Guardrail alerts in the app
+
+A row whose **Task** starts with `Guardrail:` is an alert, not a task. The app shows it in a red **Guardrail alert** box at the top of the page (and a toast), and keeps it away from the Sorter, Doer, Checker and team. **Dismiss** hides it and ticks the row's **Done** box in Notion, so it isn't raised again. Nothing else on the row is changed.
+
+- The title must start with `Guardrail:`. Symbols in front (like ⚠️), `Guardrail alert:`, or a dash instead of the colon also work. "Review my guardrails" does not.
+- Set **Added by** to the agent so the alert says who raised it. Leave **App ID** empty.
+- The app reads Notion every few minutes while it's open, and when you come back to the page, so an alert shows within about three minutes.
+
+The line to paste into Muse's and Duet's standing instructions (swap the name for Duet):
+
+> Whenever a guardrail stops you, or you find something that crossed one, add a new row to my Notion database "Get It Done" whose Task starts with "Guardrail:" followed by one sentence on what happened and where, with Added by set to Muse. Leave every other column empty. If it was about an existing task, also set that task's Muse status to "Muse needs you" with what's ready and what's left for me.
 
 ## 5. The team (optional)
 

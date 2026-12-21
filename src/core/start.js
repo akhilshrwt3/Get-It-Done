@@ -27,6 +27,7 @@
             if (ch.doc.id === "_settings") { const c = ch.type === "removed" ? null : ch.doc.data(); settings = c || {}; }
             if (ch.doc.id === "_usage") { const c = ch.type === "removed" ? null : ch.doc.data(); usage = c && c.days ? c : {}; }
             if (ch.doc.id === "_review") { const c = ch.type === "removed" ? null : ch.doc.data(); review = c && c.text ? c : null; }
+            if (ch.doc.id === "_guardrails") { const c = ch.type === "removed" ? null : ch.doc.data(); guardrails = c && Array.isArray(c.list) ? c.list : []; }
             if (ch.doc.id === "_templates") { const c = ch.type === "removed" ? null : ch.doc.data(); templates = c && Array.isArray(c.list) ? c.list : []; }
             continue;
           }

@@ -68,7 +68,7 @@ Muse (Meta) and Duet (Claude) are agents with their own Notion access. The app n
 | | **Done by Muse** + `Muse result` | the task as done, with the result |
 | | **Muse needs you** + a question in `Muse result` | the question under Waiting for your OK, with an answer box |
 
-Duet works the same way with `Duet status` and `Duet result`. A task is with one agent at a time. Rows an agent creates with **Added by: Muse** or **Added by: Duet** appear on your list. Code: `src/agents/muse-and-duet.js`. How to brief the agents: [setup.md](setup.md#4-muse-and-duet-optional).
+Duet works the same way with `Duet status` and `Duet result`. A task is with one agent at a time. Rows an agent creates with **Added by: Muse** or **Added by: Duet** appear on your list. A new row whose **Task** starts with `Guardrail:` is not a task: the read-back hands it to `src/features/guardrail-alerts.js`, which keeps it in the `_guardrails` document and shows it as the alert box at the top of the page (the rule is `guardrailText` in `src/logic/task-logic.js`). Dismissing it ticks the row Done in Notion. Code: `src/agents/muse-and-duet.js`. How to brief the agents: [setup.md](setup.md#4-muse-and-duet-optional).
 
 ## Repository layout
 
@@ -87,7 +87,7 @@ Get-It-Done/
 │   │   ├── gmail/
 │   │   ├── calendar/
 │   │   └── notion/
-│   ├── features/              Check-in, weekly review, templates, timers, usage, repeats, demo mode, dictation.
+│   ├── features/              Check-in, weekly review, templates, timers, usage, repeats, demo mode, dictation, guardrail alerts.
 │   └── ui/                    Drawing the board: Today view, history, task cards, events.
 ├── scripts/build.js           Pastes the parts of src/ back into index.html. No dependencies.
 ├── tests/

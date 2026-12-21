@@ -456,6 +456,21 @@ textarea.edit-field{min-height:220px;resize:vertical}
 @media (prefers-reduced-motion: reduce){
   *,*::before{animation:none!important;transition:none!important}
 }
+/* Guardrail alerts: Muse or Duet stopped at a step only you may take. */
+.guard{display:flex;flex-direction:column;gap:14px;padding:18px 20px;border:4px solid var(--ink);border-radius:var(--r);background:#FFE0DE;box-shadow:8px 8px 0 var(--bad);animation:pop .25s ease both}
+.guard-hd{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.guard-hd>div{flex:1;min-width:220px}
+.guard-hd h2{font:800 22px/1.15 var(--display);margin:0}
+.guard-icon{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--bad);color:#fff;border:3px solid var(--ink);font:800 22px/1 var(--font)}
+.guard-sub{margin:4px 0 0;font-size:15px;color:var(--ink)}
+.guard-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.guard-item{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:2px solid var(--ink);border-radius:var(--r-sm);background:var(--paper)}
+.guard-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.guard-when{font:700 13px/1 var(--mono);color:var(--muted)}
+.guard-text{margin:0;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}
+.guard .btns{display:flex;gap:8px;flex-wrap:wrap}
+.guard a.btn{color:var(--ink);text-decoration:none}
+.guard .kind.duet{background:#DCE6FF}
 </style>
 
 <div class="wrap">
@@ -474,6 +489,8 @@ textarea.edit-field{min-height:220px;resize:vertical}
     <h1><span id="hello">Hello</span><span id="nameWrap" hidden>, <mark id="name"></mark></span>.</h1>
     <p class="sub" aria-live="polite"><span id="weekDone">0 done</span> this week, about <b id="weekMin">0 min</b> back in your pocket <span class="est" title="The helpers' own estimate. You can change it on any task.">EST.</span></p>
   </header>
+
+  <section class="guard" id="guardrails" role="alert" aria-label="Guardrail alerts" hidden></section>
 
   <form class="adder" id="composer">
     <label class="sr" for="chatInput">Add tasks</label>
@@ -747,17 +764,35 @@ textarea.edit-field{min-height:220px;resize:vertical}
   }
   const sameNotion = (a, b) => !!a && !!b && a.title === b.title && a.done === b.done && a.due === b.due && a.time === b.time && a.pile === b.pile && a.area === b.area;
 
+  /* Guardrail alerts: Muse or Duet adds a Notion row whose Task starts with "Guardrail:" when it stops at a step
+     only you may take (booking, paying, sending, submitting a form, sharing your details). Such a row is an alert,
+     never a task. Leading symbols (like ⚠️) and "Guardrail alert:" or a dash instead of the colon are fine. */
+  const GUARD_RE = /^[^A-Za-z0-9]*guardrail(?:\s+alert)?\s*[:\-\u2013\u2014]\s*([\s\S]*)$/i;
+  // The alert's text, or null when the title isn't a guardrail alert.
+  function guardrailText(title) {
+    const m = String(title || "").trim().match(GUARD_RE);
+    return m ? (m[1].trim() || "No details given. Open the row in Notion.") : null;
+  }
+  // Adds an alert once per Notion row, newest first, keeping the last 50 (open alerts are never dropped).
+  function addGuardrail(list, alert) {
+    const arr = Array.isArray(list) ? list : [];
+    if (!alert || !alert.pid || arr.some(a => a.pid === alert.pid)) return arr;
+    const all = [alert, ...arr], open = all.filter(a => !a.dismissedAt), old = all.filter(a => a.dismissedAt);
+    return [...open, ...old.slice(0, Math.max(0, 50 - open.length))].sort((a, b) => (b.at || 0) - (a.at || 0));
+  }
+  const openGuardrails = list => (Array.isArray(list) ? list : []).filter(a => a && !a.dismissedAt);
+
   root.GidLogic = { two, ymd, DATE_RE, TIME_RE, dueDays, dueText, splitLines, applySorterDates, withDefaultDue,
     NEXT_RANK, nextKey, pickNext, doneTime, periodStart, dayOf, historySets, restingRepeat,
     dayPlus, cleanDays, parseRepeatDays, repeatsOn, nextRepeatDay, repeatLabel, rruleFor, repeatStreak, notionFields, sameNotion,
-    N_SCHEMA, notionProps, notionBody, nHash, WEEKDAYS, WEEKENDS, DAY_SHORT };
+    N_SCHEMA, notionProps, notionBody, nHash, WEEKDAYS, WEEKENDS, DAY_SHORT, guardrailText, addGuardrail, openGuardrails };
 })(typeof window !== "undefined" ? window : globalThis);
 </script>
 <script>
 (() => {
   const { two, ymd, DATE_RE, TIME_RE, dueDays, dueText, splitLines, applySorterDates, withDefaultDue,
     doneTime, periodStart, dayOf, historySets, restingRepeat: restingRepeatIn,
-    dayPlus, cleanDays, parseRepeatDays, repeatsOn, nextRepeatDay, repeatLabel, rruleFor, repeatStreak, notionFields, sameNotion, N_SCHEMA, notionProps, notionBody, nHash, WEEKDAYS, WEEKENDS, DAY_SHORT } = window.GidLogic;
+    dayPlus, cleanDays, parseRepeatDays, repeatsOn, nextRepeatDay, repeatLabel, rruleFor, repeatStreak, notionFields, sameNotion, N_SCHEMA, notionProps, notionBody, nHash, WEEKDAYS, WEEKENDS, DAY_SHORT, guardrailText, addGuardrail, openGuardrails } = window.GidLogic;
   const AREAS = ["work", "home", "family", "money", "health"];
   const PILES = {
     agent:    { name: "Agent does it",   hint: "Finished for you, start to end" },
@@ -1589,7 +1624,7 @@ If pass is false, note says in one or two sentences what to fix.`;
     const ae = document.activeElement;
     if (!force && ae && ae.classList && ae.classList.contains("hold")) { pendingRender = true; renderTop(); renderNext(); return; }
     pendingRender = false;
-    renderTop(); renderNext(); renderFilters(); renderInbox(); renderPiles(); renderOk(); renderHelpers(); renderHistory(); renderNotion(); renderToday(); renderTemplates(); renderReview(); renderCheckin(); renderUsage(); renderCal();
+    renderTop(); renderNext(); renderFilters(); renderInbox(); renderPiles(); renderOk(); renderHelpers(); renderHistory(); renderNotion(); renderToday(); renderTemplates(); renderReview(); renderCheckin(); renderUsage(); renderCal(); renderGuardrails();
     if (tasks.size) pruneTimers();
     renderTimers();
   }
@@ -1616,9 +1651,10 @@ If pass is false, note says in one or two sentences what to fix.`;
           { type: "property", property: "Due", propertyType: "date", operator: "date_is_on_or_after", value: { type: "relative", value: "one_week_ago" } }] } } });
       const { obj } = nParse(r);
       const rows = (obj && (obj.results || obj.rows)) || [];
-      let changed = 0, added = 0;
-      for (const row of rows) { const k = applyNotionRow(row); if (k === "changed") changed++; else if (k === "added") added++; }
-      if (added) toast(plural(added, "task") + " added from Notion. Press Get it Done to sort " + (added === 1 ? "it." : "them."));
+      let changed = 0, added = 0, alerts = 0;
+      for (const row of rows) { const k = applyNotionRow(row); if (k === "changed") changed++; else if (k === "added") added++; else if (k === "alert") alerts++; }
+      if (alerts) toast(alerts === 1 ? "A guardrail alert came in. It's at the top of the page." : alerts + " guardrail alerts came in. They're at the top of the page.", true);
+      else if (added) toast(plural(added, "task") + " added from Notion. Press Get it Done to sort " + (added === 1 ? "it." : "them."));
       else if (changed) toast(plural(changed, "change") + " from Notion applied.");
     } catch (e) { /* Reading back is a bonus: the copy to Notion keeps working without it. */ }
     finally { nPulling = false; nLastPull = Date.now(); }
@@ -1630,7 +1666,10 @@ If pass is false, note says in one or two sentences what to fix.`;
     let t = appId ? tasks.get(appId) : null;
     if (!t && pid) t = [...tasks.values()].find(x => x.notionId === pid) || null;
     if (!t) {
-      if (appId || !pid || f.done) return "";
+      if (appId || !pid) return "";
+      // A "Guardrail:" row from Muse or Duet is an alert, not a task (see features/guardrail-alerts.js).
+      const g = guardrailRow(row, f, pid); if (g) return g === "alert" ? "alert" : "";
+      if (f.done) return "";
       const fromAgent = AGENT_KEYS.some(k => AGENTS[k].name === String(row["Added by"] || ""));
       if (fromAgent && findSame(f.title, f.due || ymd(new Date()), f.time)) { markStray(pid); return ""; }
       const n = newTask(f.title);
@@ -3044,7 +3083,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
     if (!st || st === "for" || (st === m.state && res === (m.result || ""))) return "";
     t[k] = Object.assign({}, m, { state: st, result: res, at: Date.now() });
     if (st === "done") { Object.assign(t, { [k + "Done"]: true, status: "done", result: res || A.name + " marked this done.", yourPart: "", note: "", finishedAt: Date.now() }); toast(A.name + " finished #" + pad(t.num) + ": " + t.title + "."); }
-    else if (st === "needs") { t.status = "flagged"; t.note = ""; t[k].result = res || "Open the task in Notion to see what " + A.name + " needs."; toast(A.name + " has a question about #" + pad(t.num) + "."); }
+    else if (st === "needs") { t.status = "flagged"; t.note = ""; t[k].result = res || "Open the task in Notion to see what " + A.name + " needs."; toast(guardrailText(res) != null ? A.name + " stopped at a guardrail on #" + pad(t.num) + ". It's waiting for you." : A.name + " has a question about #" + pad(t.num) + "."); }
     save(t); return "changed";
   }
   async function agentWrite(t, props) {
@@ -3141,6 +3180,60 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
     return h("div", { class: "block" }, kids);
   }
 
+  /* ---------- Guardrail alerts ---------- */
+  // Muse and Duet never book, pay, send or submit anything for you. When one of them stops at that line (or its
+  // guardrail watch finds something that crossed it), it adds a row to your Notion database whose Task starts with
+  // "Guardrail:". The read-back turns that row into an alert at the top of the page, never into a task, so the
+  // Sorter, Doer, Checker and team never see it. Alerts are kept in "_guardrails". Dismissing one ticks its row
+  // Done in Notion so it isn't raised again; the app changes nothing else on the row.
+  let guardrails = [];
+  function saveGuardrails() { if (col) col.doc("_guardrails").set({ list: guardrails }).catch(() => {}); }
+  // Called by the Notion read-back for a row the app doesn't know yet. "" when it isn't an alert,
+  // "seen" when it is one already noted (or already ticked Done), "alert" when it's new.
+  function guardrailRow(row, f, pid) {
+    const text = guardrailText(f.title);
+    if (text == null) return "";
+    if (f.done || guardrails.some(a => a.pid === pid)) return "seen";
+    const by = String(row["Added by"] || "");
+    const a = { pid, text: text.slice(0, 600), by: AGENT_KEYS.some(k => AGENTS[k].name === by) ? by : "",
+      url: nSafe(String(row.url || "").split("?")[0]), at: Date.now() };
+    guardrails = addGuardrail(guardrails, a); saveGuardrails(); renderGuardrails();
+    toast("Guardrail alert" + (a.by ? " from " + a.by : "") + ": " + a.text.slice(0, 120), true);
+    return "alert";
+  }
+  function dismissGuardrails(pids) {
+    if (demo) { readOnly(); return; }
+    const set = new Set(pids), now = Date.now();
+    guardrails = guardrails.map(a => set.has(a.pid) && !a.dismissedAt ? Object.assign({}, a, { dismissedAt: now }) : a);
+    saveGuardrails(); renderGuardrails();
+    if (notionCfg && mcp) for (const pid of set) mcp.callTool("Notion", "notion-update-page", { page_id: pid, command: "update_properties", properties: { "Done": "__YES__" } }).catch(() => {});
+  }
+  function guardWhen(ts) {
+    const d = new Date(ts), time = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return ymd(d) === ymd(new Date()) ? "Today " + time : d.toLocaleDateString(undefined, { day: "numeric", month: "short" }) + " " + time;
+  }
+  function renderGuardrails() {
+    const box = $("guardrails"); if (!box) return;
+    const open = openGuardrails(guardrails);
+    box.hidden = !open.length;
+    if (!open.length) { box.replaceChildren(); return; }
+    const who = [...new Set(open.map(a => a.by).filter(Boolean))].join(" and ") || "Muse or Duet";
+    const items = open.map(a => h("li", { class: "guard-item" },
+      h("div", { class: "guard-meta" }, a.by ? h("span", { class: "kind " + (a.by === "Duet" ? "duet" : "muse"), text: a.by }) : null,
+        h("span", { class: "guard-when", text: guardWhen(a.at) })),
+      h("p", { class: "guard-text", text: a.text }),
+      h("div", { class: "btns" },
+        a.url ? h("a", { class: "btn", href: a.url, target: "_blank", rel: "noopener", text: "Open in Notion" }) : null,
+        h("button", { class: "btn", type: "button", text: "Dismiss", onclick: () => dismissGuardrails([a.pid]) }))));
+    box.replaceChildren(
+      h("div", { class: "guard-hd" },
+        h("span", { class: "guard-icon", "aria-hidden": "true", text: "!" }),
+        h("div", null,
+          h("h2", { text: open.length === 1 ? "Guardrail alert" : open.length + " guardrail alerts" }),
+          h("p", { class: "guard-sub", text: who + " flagged a step that only you should take: a booking, payment, message, form or your personal details. Check it, finish it yourself if you want it done, then dismiss." })),
+        open.length > 1 ? h("button", { class: "btn", type: "button", text: "Dismiss all", onclick: () => dismissGuardrails(open.map(a => a.pid)) }) : null),
+      h("ul", { class: "guard-list" }, items));
+  }
   /* ---------- Your Google Calendar → tasks ---------- */
   // When it's on, the app reads your calendar every 5 minutes while it's open and adds your own events for the
   // next few days as tasks with their times ("only I can do it", no helpers). They already are in Calendar, so
@@ -3815,6 +3908,8 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
     demo = true;
     document.body.classList.add("demo");
     for (const t of demoTasks()) tasks.set(t.id, t);
+    guardrails = [{ pid: "demo-guardrail", by: "Muse", at: Date.now() - 25 * 60000, url: "",
+      text: "Stopped before paying for the concert tickets. The seats are in the cart and the checkout link is in the task; finish the payment yourself." }];
     input.disabled = true;
     input.placeholder = "This is a demo with made-up tasks, so adding is off.";
     for (const b of document.querySelectorAll("#composer button")) b.disabled = true;
@@ -3906,6 +4001,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
             if (ch.doc.id === "_settings") { const c = ch.type === "removed" ? null : ch.doc.data(); settings = c || {}; }
             if (ch.doc.id === "_usage") { const c = ch.type === "removed" ? null : ch.doc.data(); usage = c && c.days ? c : {}; }
             if (ch.doc.id === "_review") { const c = ch.type === "removed" ? null : ch.doc.data(); review = c && c.text ? c : null; }
+            if (ch.doc.id === "_guardrails") { const c = ch.type === "removed" ? null : ch.doc.data(); guardrails = c && Array.isArray(c.list) ? c.list : []; }
             if (ch.doc.id === "_templates") { const c = ch.type === "removed" ? null : ch.doc.data(); templates = c && Array.isArray(c.list) ? c.list : []; }
             continue;
           }

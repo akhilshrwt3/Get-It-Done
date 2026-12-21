@@ -65,6 +65,8 @@
     demo = true;
     document.body.classList.add("demo");
     for (const t of demoTasks()) tasks.set(t.id, t);
+    guardrails = [{ pid: "demo-guardrail", by: "Muse", at: Date.now() - 25 * 60000, url: "",
+      text: "Stopped before paying for the concert tickets. The seats are in the cart and the checkout link is in the task; finish the payment yourself." }];
     input.disabled = true;
     input.placeholder = "This is a demo with made-up tasks, so adding is off.";
     for (const b of document.querySelectorAll("#composer button")) b.disabled = true;

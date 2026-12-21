@@ -450,3 +450,18 @@ textarea.edit-field{min-height:220px;resize:vertical}
 @media (prefers-reduced-motion: reduce){
   *,*::before{animation:none!important;transition:none!important}
 }
+/* Guardrail alerts: Muse or Duet stopped at a step only you may take. */
+.guard{display:flex;flex-direction:column;gap:14px;padding:18px 20px;border:4px solid var(--ink);border-radius:var(--r);background:#FFE0DE;box-shadow:8px 8px 0 var(--bad);animation:pop .25s ease both}
+.guard-hd{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.guard-hd>div{flex:1;min-width:220px}
+.guard-hd h2{font:800 22px/1.15 var(--display);margin:0}
+.guard-icon{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--bad);color:#fff;border:3px solid var(--ink);font:800 22px/1 var(--font)}
+.guard-sub{margin:4px 0 0;font-size:15px;color:var(--ink)}
+.guard-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.guard-item{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:2px solid var(--ink);border-radius:var(--r-sm);background:var(--paper)}
+.guard-meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.guard-when{font:700 13px/1 var(--mono);color:var(--muted)}
+.guard-text{margin:0;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}
+.guard .btns{display:flex;gap:8px;flex-wrap:wrap}
+.guard a.btn{color:var(--ink);text-decoration:none}
+.guard .kind.duet{background:#DCE6FF}

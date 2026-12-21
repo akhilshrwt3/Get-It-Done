@@ -44,7 +44,7 @@
     if (!st || st === "for" || (st === m.state && res === (m.result || ""))) return "";
     t[k] = Object.assign({}, m, { state: st, result: res, at: Date.now() });
     if (st === "done") { Object.assign(t, { [k + "Done"]: true, status: "done", result: res || A.name + " marked this done.", yourPart: "", note: "", finishedAt: Date.now() }); toast(A.name + " finished #" + pad(t.num) + ": " + t.title + "."); }
-    else if (st === "needs") { t.status = "flagged"; t.note = ""; t[k].result = res || "Open the task in Notion to see what " + A.name + " needs."; toast(A.name + " has a question about #" + pad(t.num) + "."); }
+    else if (st === "needs") { t.status = "flagged"; t.note = ""; t[k].result = res || "Open the task in Notion to see what " + A.name + " needs."; toast(guardrailText(res) != null ? A.name + " stopped at a guardrail on #" + pad(t.num) + ". It's waiting for you." : A.name + " has a question about #" + pad(t.num) + "."); }
     save(t); return "changed";
   }
   async function agentWrite(t, props) {
