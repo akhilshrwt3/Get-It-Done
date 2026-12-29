@@ -10,6 +10,7 @@ Get It Done is a personal to-do app that runs as a Claude artifact. The publishe
 - **Pure rules go in `src/logic/task-logic.js`** (no DOM, takes `now` as an argument) with a test in `tests/logic.test.js`.
 - **Run `npm test` before committing** (Node 20+). Commit the rebuilt `index.html` with the `src/` change.
 - **Update the docs when behaviour changes:** `docs/features.md` for features, `docs/setup.md` for capabilities, connectors and Notion columns, `docs/architecture.md` for flow and layout.
+- **`widget/` is a separate artifact** (the iPhone widget), not part of `index.html`. This repo is public: keep `YOUR-VIEW-ID` as the placeholder in `widget/widget.js`.
 
 ## Safety rules the code keeps
 
