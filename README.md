@@ -44,6 +44,12 @@ The three piles:
 
 Every feature in detail: [docs/features.md](docs/features.md).
 
+## iPhone widget
+
+<img src="docs/images/screenshot-widget.png" alt="The iPhone widget in three sizes: tasks left today, a tile per task, and the next tasks with a Done button each" width="640">
+
+An optional **widget** shows what's left today on your Home Screen and Lock Screen, with a **Done** button on each task. It reads the Notion copy of your list and works alongside the web app. How to set it up: [widget/README.md](widget/README.md).
+
 ## Quick start
 
 1. Download [`index.html`](index.html). It's the whole app in one file.
@@ -59,6 +65,7 @@ index.html        The built app (one file). Publish this; GitHub Pages serves it
 src/              The same app split into parts: styles, ui, logic, core, helpers, agents, integrations, features.
 scripts/build.js  Pastes src/ back into index.html. No dependencies.
 scripts/screenshots.js  Retakes the README screenshots with made-up tasks (needs Playwright).
+widget/           The iPhone widget: its own small program, not part of index.html.
 tests/            Logic tests, and a check that index.html matches src/.
 docs/             Architecture, setup and features, plus screenshots.
 CLAUDE.md         Short guide for Claude when it works on this repo.

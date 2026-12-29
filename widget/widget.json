@@ -1,0 +1,40 @@
+{
+ "skill": "f578aba9.58d6eb18",
+ "harness": "1.1",
+ "name": "Get It Done",
+ "prompt": "Use my Get It Done to-do app through iPhone widgets: show my open tasks from Notion, how many are left today, and let me mark each one done. A tap on the widget must not open Notion",
+ "look": {
+  "level": 3,
+  "style": "Day strip",
+  "idea": "How much of today is left",
+  "hero": "Tasks left today over a strip of tiles",
+  "archetype": "tiles",
+  "palette": "deep indigo, white ink, yellow for done",
+  "type": "default, rows 13 over 13"
+ },
+ "hosts": [],
+ "location": false,
+ "settings": [],
+ "connector": {
+  "name": "Notion",
+  "tools": [
+   "notion-query-data-sources",
+   "notion-update-page"
+  ],
+  "reads": [
+   "notion-query-data-sources"
+  ]
+ },
+ "updates": [
+  {
+   "kind": "poll",
+   "origin": "inferred",
+   "minutes": 30
+  },
+  {
+   "kind": "clock",
+   "origin": "inferred",
+   "every": 1440
+  }
+ ]
+}

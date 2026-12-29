@@ -11,6 +11,7 @@ Each step after the first is optional. The app works on its own, and each connec
 | [3. Copy tasks to Notion](#3-notion-optional) | A Notion copy of your list, the team's work rows, usage by day | Notion connector |
 | [4. Muse and Duet](#4-muse-and-duet-optional) | Hand tasks to outside agents | Step 3, plus the agent with access to your Notion |
 | [5. The team](#5-the-team-optional) | Big research tasks split across helpers | Step 3, plus Claude Code on the web |
+| [6. The iPhone widget](#6-the-iphone-widget-optional) | Today's tasks on your Home Screen and Lock Screen | Step 3, plus an iPhone or iPad with iOS 26.4 or later |
 
 ## 1. Publish the app
 
@@ -118,6 +119,10 @@ The line to paste into Muse's and Duet's standing instructions (swap the name fo
 The team runs each helper as a Claude Code scheduled task, so it needs the **Claude Code Remote** server in the artifact's capabilities (step 1) and a Claude Code on the web environment: open [claude.ai/code](https://claude.ai/code) once so one exists. The app finds the environment itself.
 
 In the app, open **Team & usage** to pick a mode (Saver, Balanced, Best) and set the limits: helpers per task (2), fix rounds (1), team tasks per day (2), or **Pause the team**. Helpers only research and write: they never send, post, share or publish anything, search with topic words only, and touch only their own Notion row.
+
+## 6. The iPhone widget (optional)
+
+See your tasks and tick them off from the Home Screen or Lock Screen. It needs step 3, because it reads the Notion copy. Steps: [widget/README.md](../widget/README.md).
 
 ## Changing the code
 

@@ -93,7 +93,9 @@ Get-It-Done/
 ├── scripts/screenshots.js     Retakes the README screenshots with made-up tasks (needs Playwright; not part of the app).
 ├── tests/
 │   ├── logic.test.js          Tests for src/logic/task-logic.js (read from the built index.html).
-│   └── build.test.js          Fails if index.html doesn't match src/.
+│   ├── build.test.js          Fails if index.html doesn't match src/.
+│   └── widget.test.js         Runs the widget against made-up Notion rows.
+├── widget/                    The iPhone widget (widget.js, widget.json). Separate artifact, reads and ticks tasks through Notion.
 ├── docs/
 │   ├── architecture.md        This file.
 │   ├── setup.md               Build your own copy, step by step.
