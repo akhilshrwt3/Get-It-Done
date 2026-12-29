@@ -1,4 +1,4 @@
-// Takes the README screenshots (docs/images/screenshot-board.png and screenshot-history.png) from the built index.html,
+// Takes the README screenshots (docs/images/screenshot-board.png, screenshot-history.png and screenshot-phone.png) from the built index.html,
 // with a fake claude runtime: storage seeded with made-up tasks, and Notion answering with two guardrail rows.
 // Needs Playwright with Chromium (not a dependency of the app). Run: node scripts/screenshots.js docs/images
 const { chromium } = require('playwright');
@@ -76,6 +76,11 @@ const NOW = new Date('2026-12-24T16:20:00');
   const today = await box('#todayView'), rail = await box('.rail'), hist = await box('.history');
   await p.screenshot({ path: OUT + '/screenshot-board.png', fullPage: true, clip: { x: 0, y: 0, width: 1360, height: today.b + 24 } });
   await p.screenshot({ path: OUT + '/screenshot-history.png', fullPage: true, clip: { x: 0, y: rail.y - 24, width: 1360, height: hist.b - rail.y + 48 } });
+  // The phone layout: the same page on a narrow screen.
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.evaluate(() => { document.querySelector(".hero-top").scrollLeft = 0; window.scrollTo(0, document.getElementById("composer").offsetTop - 12); });
+  await p.waitForTimeout(400);
+  await p.screenshot({ path: OUT + '/screenshot-phone.png' });
   console.log('height', H, 'errors', errs);
   await b.close();
 })();

@@ -4,6 +4,7 @@
   try { view = localStorage.getItem("gid.view") === "piles" ? "piles" : "today"; } catch (e) {}
   function setView(v) {
     view = v; try { localStorage.setItem("gid.view", v); } catch (e) {}
+    showTab(v);
     render(true);
   }
   $("viewToday").addEventListener("click", () => setView("today"));

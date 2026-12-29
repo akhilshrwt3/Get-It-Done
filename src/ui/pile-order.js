@@ -40,10 +40,10 @@
         h("div", { class: "pile-hd" },
           h("div", { class: "row" }, h("h2", null, h("i"), p.name), h("span", { class: "count", text: openCount + " open" })),
           h("p", { text: p.hint })),
-        list.length ? list.map(card) : h("div", { class: "empty", text: repView ? "No repeating tasks in this pile." : older ? "All done here. Nothing open or due today." : tasks.size ? "Nothing here yet" : "Add a task above, then press Get it Done" }),
+        list.length ? list.map(card) : h("div", { class: "empty", text: repView ? "No repeating tasks in this pile." : older ? "All done here. Nothing open or due today." : tasks.size ? "Nothing here yet" : "Add a task, then press Get it Done" }),
         restingN ? h("p", { class: "rested", text: "↻ " + (restingN === 1 ? "1 repeating task is" : restingN + " repeating tasks are") + " done for today. Back tomorrow." }) : null,
-        older ? h("button", { class: "older", type: "button", text: "See your earlier finished tasks ↓", title: "They're listed in What you got done, further down",
-          onclick: () => document.querySelector(".history")?.scrollIntoView({ behavior: "smooth", block: "start" }) }) : null);
+        older ? h("button", { class: "older", type: "button", text: "See your earlier finished tasks ↓", title: "They're listed in What you got done",
+          onclick: showHistory }) : null);
     })));
   }
   function okItem(t, approved) {
@@ -65,7 +65,7 @@
     const byNum = (a, b) => a.num - b.num;
     const list = [...tasks.values()].filter(t => (t.status === "needs_ok" || SUGGEST.has(t.status) || museAsks(t)) && !busy.has(t.id)).sort(byNum);
     const sent = [...tasks.values()].filter(t => t.status === "approved").sort(byNum);
-    const badge = $("okCount"); badge.textContent = String(list.length); badge.classList.toggle("zero", !list.length);
+    const badge = $("okCount"); badge.textContent = String(list.length); badge.classList.toggle("zero", !list.length); tabBadge("ok", list.length);
     const out = [];
     out.push(list.length ? h("div", null, list.map(t => okItem(t, false)))
       : h("div", { class: "ok-empty", text: "Nothing needs your OK right now. Drafts that would go to someone else land here first." }));

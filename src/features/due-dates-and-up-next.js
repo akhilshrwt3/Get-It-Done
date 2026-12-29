@@ -27,6 +27,6 @@
   }
   function showTask(id) {
     open = id; filter = "all"; setView("piles");
-    document.querySelector(".task.open")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    document.querySelector(".task.open")?.scrollIntoView({ behavior: "smooth", block: PHONE.matches ? "start" : "center" });
   }
 

@@ -1,0 +1,79 @@
+/* Phone layout: one tab at a time with a bar along the bottom (ui/phone-tabs.js). Wide screens never use any of this. */
+.tabbar{display:none}
+@media (max-width:700px){
+  body{margin:0}
+  .wrap{gap:18px;padding-block:16px calc(104px + env(safe-area-inset-bottom, 0px))}
+  .views,.crew.quiet{display:none}
+  .wrap:not([data-tab="today"]) > :is(.hero,.guard,.adder,.next,.crew,.todayv),
+  .wrap:not([data-tab="piles"]) > .main,
+  .wrap:not([data-tab="ok"]) > .rail,
+  .wrap:not([data-tab="done"]) > .history{display:none}
+
+  .tabbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;position:fixed;inset:auto 0 0;z-index:15;background:var(--paper);border-top:3px solid var(--ink);
+    padding:6px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px))}
+  .tabbar button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;padding:4px 2px;border:2px solid transparent;border-radius:14px;background:none;color:var(--ink);font:700 13px/1.1 var(--font);touch-action:manipulation}
+  .tabbar button[aria-current]{background:var(--yellow);border-color:var(--ink)}
+  .tabbar svg{width:22px;height:22px}
+  .tabbar .tn{position:absolute;top:1px;left:calc(50% + 7px);min-width:20px;padding:4px 5px;border-radius:999px;background:var(--bad);color:#fff;font:800 11px/1 var(--mono);text-align:center}
+  /* The bar would sit on top of the keyboard and cover what you're typing. */
+  body:has(textarea:focus, input:not([type=checkbox]):focus) .tabbar{display:none}
+  .toast,.alarm{bottom:calc(88px + env(safe-area-inset-bottom, 0px))}
+
+  /* iPhones zoom the page when a field under 16px is focused. */
+  input:not([type=checkbox]),select,textarea{font-size:16px!important}
+  button,a,label,select{touch-action:manipulation}
+  .btn,.chip,.nchip,.quick,.dayopt,.older,.tchip button,.opt select,.opt input,.ckpanel select,.ckpanel input:not([type=checkbox]){min-height:44px}
+  .older,a.btn{display:inline-flex;align-items:center;justify-content:center}
+  .linkbtn{padding:11px 0}
+  .tick{position:relative}
+  .tick::after{content:"";position:absolute;inset:-9px}
+  .tag .x{width:36px;height:36px}
+  .btn{padding:10px 14px;font-size:15px}
+
+  /* Header: the settings chips and filters scroll sideways in one row. */
+  .hero{gap:12px;padding-top:0}
+  .hero > *{max-width:100%}
+  .hero h1{font-size:36px}
+  .hero mark{border-width:3px;box-shadow:4px 4px 0 var(--ink)}
+  .hero .sub{font-size:16px;line-height:1.45}
+  .date{font-size:13px}
+  .hero-top,.filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;align-self:stretch;max-width:none;margin-inline:-16px;padding:2px 16px 6px}
+  .hero-top::-webkit-scrollbar,.filters::-webkit-scrollbar{display:none}
+  .hero-top > *,.filters > *{flex:none;white-space:nowrap}
+
+  .adder{padding:16px;gap:12px;border-width:3px;border-radius:22px;box-shadow:5px 5px 0 var(--ink)}
+  .adder:focus-within{box-shadow:5px 5px 0 var(--ink), 0 0 0 4px var(--yellow)}
+  .adder textarea{font-size:18px!important;min-height:86px}
+  .adder-foot{gap:12px}
+  .status{font-size:15px}
+  .next{padding:14px 16px;gap:10px}
+  .guard{padding:14px;border-width:3px;box-shadow:5px 5px 0 var(--bad)}
+
+  .todayv,.history{padding:16px 12px;border-width:3px;border-radius:22px;box-shadow:5px 5px 0 var(--ink)}
+  .trow{padding:12px;gap:8px 12px}
+  .trow:not(.done) .tm.any{display:none}
+  .trow .tacts{gap:6px}
+  .trow .tacts{grid-column:2}
+  .trow .tacts .btn{padding:7px 10px}
+  .trow > .tick{align-self:start;margin-top:2px}
+  .task{scroll-margin-top:12px}
+  .pile{padding:12px 10px}
+  .card-acts{gap:6px;padding:0 10px 12px}
+  .card-acts .btn{padding:7px 9px}
+  .card-acts .mv{min-width:40px}
+  .detail{padding:14px 12px}
+  .result{max-height:none}
+
+  .panel-hd{padding:14px 16px}
+  .ok-item{padding:16px}
+  .history-hd h2{font-size:30px}
+  .periods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .periods .chip{justify-content:center}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .tile{padding:12px 14px}
+  .tile b{font-size:30px}
+  .tile p{font-size:15px}
+  .tile:last-child:nth-child(odd){grid-column:1 / -1}
+  .day-hd .count{flex:none;white-space:nowrap;font-size:12px}
+  .day-hd h3{font-size:19px}
+}

@@ -32,6 +32,10 @@ The three piles:
 
 *Screenshots use made-up example tasks.*
 
+<img src="docs/images/screenshot-phone.png" alt="The app on a phone: the add box, Up next and today's list, with a bottom bar for Today, All piles, Your OK and Done" width="260">
+
+On a phone, the same link shows one section at a time with a bar along the bottom.
+
 ## What it can do
 
 - **Today view, piles and history**: one list for today in time order, the three piles, and what you got done by day, week, month or year.

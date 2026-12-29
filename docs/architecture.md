@@ -77,7 +77,8 @@ Get-It-Done/
 ├── index.html                 The built app: ONE file. This is what you publish and what GitHub Pages serves.
 ├── src/                       The same app, split into readable parts. Edit here, then run npm run build.
 │   ├── index.template.html    The page skeleton. Lists every part below, in order.
-│   ├── styles/app.css         All the CSS.
+│   ├── styles/app.css         The main CSS.
+│   ├── styles/phone.css       The phone layout (screens up to 700px wide).
 │   ├── ui/layout.html         The page's HTML (header, add box, piles, panels).
 │   ├── logic/task-logic.js    Pure task logic (dates, Up next, history, repeats, Notion fields). No page access, tested in Node.
 │   ├── core/                  Start-up, saving, adding tasks, shared helpers.
@@ -88,7 +89,7 @@ Get-It-Done/
 │   │   ├── calendar/
 │   │   └── notion/
 │   ├── features/              Check-in, weekly review, templates, timers, usage, repeats, demo mode, dictation, guardrail alerts.
-│   └── ui/                    Drawing the board: Today view, history, task cards, events.
+│   └── ui/                    Drawing the board: Today view, phone tabs, history, task cards, events.
 ├── scripts/build.js           Pastes the parts of src/ back into index.html. No dependencies.
 ├── scripts/screenshots.js     Retakes the README screenshots with made-up tasks (needs Playwright; not part of the app).
 ├── tests/
@@ -102,6 +103,10 @@ Get-It-Done/
 ├── CLAUDE.md                  Short guide for Claude when it works on this repo.
 └── package.json               npm test and npm run build.
 ```
+
+### Phone and wide screens
+
+It's the same `index.html` and the same saved tasks on every device. On screens up to 700px wide, `src/styles/phone.css` shows one part of the page at a time and a bar along the bottom to switch between them. `src/ui/phone-tabs.js` only sets which tab is chosen (`data-tab` on `.wrap`) and the numbers on the bar; wide screens ignore both. A new top-level section in `src/ui/layout.html` needs a tab in the "one tab at a time" rule in `phone.css`, or it shows on every tab.
 
 ### Why one file, and how src/ fits
 

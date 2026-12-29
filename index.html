@@ -1,4 +1,5 @@
 <title>Get It Done</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -471,6 +472,85 @@ textarea.edit-field{min-height:220px;resize:vertical}
 .guard .btns{display:flex;gap:8px;flex-wrap:wrap}
 .guard a.btn{color:var(--ink);text-decoration:none}
 .guard .kind.duet{background:#DCE6FF}
+/* Phone layout: one tab at a time with a bar along the bottom (ui/phone-tabs.js). Wide screens never use any of this. */
+.tabbar{display:none}
+@media (max-width:700px){
+  body{margin:0}
+  .wrap{gap:18px;padding-block:16px calc(104px + env(safe-area-inset-bottom, 0px))}
+  .views,.crew.quiet{display:none}
+  .wrap:not([data-tab="today"]) > :is(.hero,.guard,.adder,.next,.crew,.todayv),
+  .wrap:not([data-tab="piles"]) > .main,
+  .wrap:not([data-tab="ok"]) > .rail,
+  .wrap:not([data-tab="done"]) > .history{display:none}
+
+  .tabbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;position:fixed;inset:auto 0 0;z-index:15;background:var(--paper);border-top:3px solid var(--ink);
+    padding:6px max(8px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(8px, env(safe-area-inset-left, 0px))}
+  .tabbar button{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;padding:4px 2px;border:2px solid transparent;border-radius:14px;background:none;color:var(--ink);font:700 13px/1.1 var(--font);touch-action:manipulation}
+  .tabbar button[aria-current]{background:var(--yellow);border-color:var(--ink)}
+  .tabbar svg{width:22px;height:22px}
+  .tabbar .tn{position:absolute;top:1px;left:calc(50% + 7px);min-width:20px;padding:4px 5px;border-radius:999px;background:var(--bad);color:#fff;font:800 11px/1 var(--mono);text-align:center}
+  /* The bar would sit on top of the keyboard and cover what you're typing. */
+  body:has(textarea:focus, input:not([type=checkbox]):focus) .tabbar{display:none}
+  .toast,.alarm{bottom:calc(88px + env(safe-area-inset-bottom, 0px))}
+
+  /* iPhones zoom the page when a field under 16px is focused. */
+  input:not([type=checkbox]),select,textarea{font-size:16px!important}
+  button,a,label,select{touch-action:manipulation}
+  .btn,.chip,.nchip,.quick,.dayopt,.older,.tchip button,.opt select,.opt input,.ckpanel select,.ckpanel input:not([type=checkbox]){min-height:44px}
+  .older,a.btn{display:inline-flex;align-items:center;justify-content:center}
+  .linkbtn{padding:11px 0}
+  .tick{position:relative}
+  .tick::after{content:"";position:absolute;inset:-9px}
+  .tag .x{width:36px;height:36px}
+  .btn{padding:10px 14px;font-size:15px}
+
+  /* Header: the settings chips and filters scroll sideways in one row. */
+  .hero{gap:12px;padding-top:0}
+  .hero > *{max-width:100%}
+  .hero h1{font-size:36px}
+  .hero mark{border-width:3px;box-shadow:4px 4px 0 var(--ink)}
+  .hero .sub{font-size:16px;line-height:1.45}
+  .date{font-size:13px}
+  .hero-top,.filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;align-self:stretch;max-width:none;margin-inline:-16px;padding:2px 16px 6px}
+  .hero-top::-webkit-scrollbar,.filters::-webkit-scrollbar{display:none}
+  .hero-top > *,.filters > *{flex:none;white-space:nowrap}
+
+  .adder{padding:16px;gap:12px;border-width:3px;border-radius:22px;box-shadow:5px 5px 0 var(--ink)}
+  .adder:focus-within{box-shadow:5px 5px 0 var(--ink), 0 0 0 4px var(--yellow)}
+  .adder textarea{font-size:18px!important;min-height:86px}
+  .adder-foot{gap:12px}
+  .status{font-size:15px}
+  .next{padding:14px 16px;gap:10px}
+  .guard{padding:14px;border-width:3px;box-shadow:5px 5px 0 var(--bad)}
+
+  .todayv,.history{padding:16px 12px;border-width:3px;border-radius:22px;box-shadow:5px 5px 0 var(--ink)}
+  .trow{padding:12px;gap:8px 12px}
+  .trow:not(.done) .tm.any{display:none}
+  .trow .tacts{gap:6px}
+  .trow .tacts{grid-column:2}
+  .trow .tacts .btn{padding:7px 10px}
+  .trow > .tick{align-self:start;margin-top:2px}
+  .task{scroll-margin-top:12px}
+  .pile{padding:12px 10px}
+  .card-acts{gap:6px;padding:0 10px 12px}
+  .card-acts .btn{padding:7px 9px}
+  .card-acts .mv{min-width:40px}
+  .detail{padding:14px 12px}
+  .result{max-height:none}
+
+  .panel-hd{padding:14px 16px}
+  .ok-item{padding:16px}
+  .history-hd h2{font-size:30px}
+  .periods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .periods .chip{justify-content:center}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .tile{padding:12px 14px}
+  .tile b{font-size:30px}
+  .tile p{font-size:15px}
+  .tile:last-child:nth-child(odd){grid-column:1 / -1}
+  .day-hd .count{flex:none;white-space:nowrap;font-size:12px}
+  .day-hd h3{font-size:19px}
+}
 </style>
 
 <div class="wrap">
@@ -563,6 +643,12 @@ textarea.edit-field{min-height:220px;resize:vertical}
     <div class="days" id="histList"></div>
   </section>
 </div>
+<nav class="tabbar" id="tabbar" aria-label="Sections">
+  <button type="button" data-tab="today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Today</span><span class="tn" hidden></span></button>
+  <button type="button" data-tab="piles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/></svg><span>All piles</span><span class="tn" hidden></span></button>
+  <button type="button" data-tab="ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 13l3-8h10l3 8v6H4zM4 13h5l1 2h4l1-2h5"/></svg><span>Your OK</span><span class="tn" hidden></span></button>
+  <button type="button" data-tab="done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></svg><span>Done</span><span class="tn" hidden></span></button>
+</nav>
 <div class="toast" id="toast" role="status"></div>
 <div class="alarm" id="alarm" role="alertdialog" aria-modal="false" aria-labelledby="alarmTitle" hidden></div>
 
@@ -2156,6 +2242,7 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
   try { view = localStorage.getItem("gid.view") === "piles" ? "piles" : "today"; } catch (e) {}
   function setView(v) {
     view = v; try { localStorage.setItem("gid.view", v); } catch (e) {}
+    showTab(v);
     render(true);
   }
   $("viewToday").addEventListener("click", () => setView("today"));
@@ -2219,6 +2306,34 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
     $("todayView").replaceChildren(...kidsOf(...kids));
   }
 
+  /* ---------- Phone tabs ---------- */
+  // On a phone the page is split into four tabs along the bottom: Today, All piles, Your OK and Done.
+  // The tab is only a data-tab on .wrap; styles/phone.css hides the other sections on narrow screens, so wide screens
+  // still show everything. Today and All piles are the same choice as the view buttons on wide screens.
+  const PHONE = window.matchMedia("(max-width:700px)");
+  function showTab(tab) {
+    const wrap = document.querySelector(".wrap"), changed = wrap.dataset.tab !== tab;
+    wrap.dataset.tab = tab;
+    for (const b of document.querySelectorAll("#tabbar button")) {
+      if (b.dataset.tab === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    }
+    if (changed && PHONE.matches) window.scrollTo(0, 0);
+  }
+  function tabBadge(tab, n) {
+    const el = document.querySelector('#tabbar button[data-tab="' + tab + '"] .tn');
+    el.hidden = !n; el.textContent = n ? String(n) : "";
+  }
+  function showHistory() {
+    showTab("done");
+    document.querySelector(".history")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  $("tabbar").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    const tab = b.dataset.tab;
+    if (tab === document.querySelector(".wrap").dataset.tab) { window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    if (tab === "today" || tab === "piles") setView(tab); else showTab(tab);
+  });
+  showTab(view);
   /* ---------- History: day, week, month, year ---------- */
   let period = "week";
   try { period = localStorage.getItem("gid.period") || "week"; } catch (e) {}
@@ -3215,7 +3330,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
   function renderGuardrails() {
     const box = $("guardrails"); if (!box) return;
     const open = openGuardrails(guardrails);
-    box.hidden = !open.length;
+    box.hidden = !open.length; tabBadge("today", open.length);
     if (!open.length) { box.replaceChildren(); return; }
     const who = [...new Set(open.map(a => a.by).filter(Boolean))].join(" and ") || "Muse or Duet";
     const items = open.map(a => h("li", { class: "guard-item" },
@@ -3593,7 +3708,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
   }
   function showTask(id) {
     open = id; filter = "all"; setView("piles");
-    document.querySelector(".task.open")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    document.querySelector(".task.open")?.scrollIntoView({ behavior: "smooth", block: PHONE.matches ? "start" : "center" });
   }
 
   /* ---------- Done and still to do ---------- */
@@ -3793,10 +3908,10 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
         h("div", { class: "pile-hd" },
           h("div", { class: "row" }, h("h2", null, h("i"), p.name), h("span", { class: "count", text: openCount + " open" })),
           h("p", { text: p.hint })),
-        list.length ? list.map(card) : h("div", { class: "empty", text: repView ? "No repeating tasks in this pile." : older ? "All done here. Nothing open or due today." : tasks.size ? "Nothing here yet" : "Add a task above, then press Get it Done" }),
+        list.length ? list.map(card) : h("div", { class: "empty", text: repView ? "No repeating tasks in this pile." : older ? "All done here. Nothing open or due today." : tasks.size ? "Nothing here yet" : "Add a task, then press Get it Done" }),
         restingN ? h("p", { class: "rested", text: "↻ " + (restingN === 1 ? "1 repeating task is" : restingN + " repeating tasks are") + " done for today. Back tomorrow." }) : null,
-        older ? h("button", { class: "older", type: "button", text: "See your earlier finished tasks ↓", title: "They're listed in What you got done, further down",
-          onclick: () => document.querySelector(".history")?.scrollIntoView({ behavior: "smooth", block: "start" }) }) : null);
+        older ? h("button", { class: "older", type: "button", text: "See your earlier finished tasks ↓", title: "They're listed in What you got done",
+          onclick: showHistory }) : null);
     })));
   }
   function okItem(t, approved) {
@@ -3818,7 +3933,7 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
     const byNum = (a, b) => a.num - b.num;
     const list = [...tasks.values()].filter(t => (t.status === "needs_ok" || SUGGEST.has(t.status) || museAsks(t)) && !busy.has(t.id)).sort(byNum);
     const sent = [...tasks.values()].filter(t => t.status === "approved").sort(byNum);
-    const badge = $("okCount"); badge.textContent = String(list.length); badge.classList.toggle("zero", !list.length);
+    const badge = $("okCount"); badge.textContent = String(list.length); badge.classList.toggle("zero", !list.length); tabBadge("ok", list.length);
     const out = [];
     out.push(list.length ? h("div", null, list.map(t => okItem(t, false)))
       : h("div", { class: "ok-empty", text: "Nothing needs your OK right now. Drafts that would go to someone else land here first." }));

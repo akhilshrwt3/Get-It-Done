@@ -24,6 +24,10 @@ Each step after the first is optional. The app works on its own, and each connec
 
 If you leave out `mcp`, everything except Gmail, Calendar, Notion and the team still works. You can leave out any one server too; only the features that need it stop.
 
+### On your phone
+
+Open the artifact's link in your phone's browser, signed in to the same Claude account. It's the same app with the same saved tasks, laid out for a small screen. To get an icon, use the browser's **Add to Home Screen** (in Safari it's under Share). Claude's help pages list connectors and saved data in artifacts for Claude on the web and desktop, so prefer the browser over the Claude phone app.
+
 ## 2. Gmail and Google Calendar (optional)
 
 Connect **Gmail** and **Google Calendar** in claude.ai under Settings → Connectors.

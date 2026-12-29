@@ -33,7 +33,7 @@
   function renderGuardrails() {
     const box = $("guardrails"); if (!box) return;
     const open = openGuardrails(guardrails);
-    box.hidden = !open.length;
+    box.hidden = !open.length; tabBadge("today", open.length);
     if (!open.length) { box.replaceChildren(); return; }
     const who = [...new Set(open.map(a => a.by).filter(Boolean))].join(" and ") || "Muse or Duet";
     const items = open.map(a => h("li", { class: "guard-item" },
