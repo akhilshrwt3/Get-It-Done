@@ -44,7 +44,7 @@ flowchart LR
 5. **Check.** The **Checker** reviews the Doer's work. If it falls short it goes back once; if it still isn't right it's flagged for you. Code: `src/helpers/checker-and-run.js` (`runChecker`).
 6. **Approve.** Anything meant for another person lands in **Waiting for your OK**. Approving an email saves a **Gmail draft** (never sends). Approving an event adds it to **Google Calendar** with no guests. Code: `src/integrations/gmail/drafts-and-events.js`, `src/integrations/calendar/`.
 7. **Keep.** Every change is saved to your private storage and, if you turned it on, copied to your Notion database. Code: `src/core/saving.js`, `src/integrations/notion/copy-to-notion.js`.
-8. **Read back.** Every few minutes the app reads your Notion rows back: edits you made in Notion, new rows, and what Muse and Duet wrote. The team's helper rows are read by the team code. Code: `src/integrations/notion/read-back.js`.
+8. **Read back.** On opening, on coming back to the page, and every few minutes in between, the app reads your Notion rows back (before it moves missed repeating tasks to today, so a tick made elsewhere isn't lost): edits you made in Notion, new rows, and what Muse and Duet wrote. The team's helper rows are read by the team code. Code: `src/integrations/notion/read-back.js`.
 
 ### The team (big research tasks)
 

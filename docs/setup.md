@@ -65,7 +65,7 @@ Connect **Notion** in claude.ai under Settings → Connectors, then click **Copy
 
 The exact definitions are in the code: `N_SCHEMA` in `src/logic/task-logic.js`, `P_SCHEMA` in `src/helpers/team.js` and `U_SCHEMA` in `src/integrations/notion/usage-database.js`.
 
-The sync goes both ways. Every few minutes the app reads your rows back: a change in Notion to a task's name, Done box, due date or time, pile or life area is copied into the app (unless the app has its own unsaved change to that task, which wins), and a new row becomes a new task. The Muse and Duet columns are how those agents answer.
+The sync goes both ways. When you open the app or come back to it, and every few minutes while it's open, it reads your rows back: a change in Notion to a task's name, Done box, due date or time, pile or life area is copied into the app (unless the app has its own unsaved change to that task, which wins), and a new row becomes a new task. The Muse and Duet columns are how those agents answer.
 
 ## 4. Muse and Duet (optional)
 
