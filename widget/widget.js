@@ -62,11 +62,10 @@ const again = o => round("arrow-clockwise", "Refresh", "refresh", {}, o);
 const key = (ctx, x, width = 88) => { const on = ctx.state.armed?.id === x.id && ctx.state.armed.until > ctx.now;
   return (on ? main : quiet)(on ? "Tap again" : "Done", "done", { id: x.id }, { width, height: 32, padding: 0, font: 13 }); };
 const due = (ctx, v, x, o) => second(when(ctx, v, x), 13, { ...P, color: isLate(ctx, v, x) ? LATE_INK : gray, ...o });
-const open = (x, kid) => Link("https://app.notion.com/p/" + x.id, kid);
 const row = (ctx, v, h) => x => HStack({ spacing: 12, height: h, maxWidth: "infinity" },
-  open(x, VStack({ align: "leading", spacing: 4, height: h, ...LEFT }, t(x.name, 13, "semibold", { ...P, ...LEFT }),
-    HStack({ spacing: 4, ...LEFT }, due(ctx, v, x, { fixedSize: true }), x.area && v.all ? second("· " + x.area, 13, P) : null))), key(ctx, x));
-const smallRow = (ctx, v, h) => x => VStack({ align: "leading", spacing: 0, height: h, ...LEFT }, open(x, VStack({ align: "leading", spacing: 6, ...LEFT }, t(x.name, 13, "semibold", { ...P, lineLimit: 2, lineGap: 0, textAlign: "leading", ...LEFT }), due(ctx, v, x, { minHeight: 16 }))),
+  VStack({ align: "leading", spacing: 4, height: h, ...LEFT }, t(x.name, 13, "semibold", { ...P, ...LEFT }),
+    HStack({ spacing: 4, ...LEFT }, due(ctx, v, x, { fixedSize: true }), x.area && v.all ? second("· " + x.area, 13, P) : null)), key(ctx, x));
+const smallRow = (ctx, v, h) => x => VStack({ align: "leading", spacing: 0, height: h, ...LEFT }, VStack({ align: "leading", spacing: 6, ...LEFT }, t(x.name, 13, "semibold", { ...P, lineLimit: 2, lineGap: 0, textAlign: "leading", ...LEFT }), due(ctx, v, x, { minHeight: 16 })),
   Spacer({ minLength: 0 }), key(ctx, x, ctx.width - 40));
 const rows = (ctx, v, title, room, most, o = {}) => { const small = ctx.family === "small", n = Math.max(1, Math.min(most, v.list.length)), h = small ? room : Math.min(o.tall ?? 60, Math.floor(room / n));
   return List({ id: "tasks", spacing: 0 }, Header({ height: o.head ?? 32, padding: { trailing: o.pad ?? 0 } }, t(title, o.font ?? 15, "semibold", { minScale: 0.8, contentTransition: "numericText", accentable: true, ...LEFT })), v.list.map((small ? smallRow : row)(ctx, v, h))); };
@@ -81,6 +80,7 @@ const week = (ctx, v, h) => VStack({ align: "leading", spacing: 8, ...LEFT }, t(
 const calm = (ctx, v, whole = true) => { const s = ctx.state, small = ctx.family === "small", [big, note, icon] = !s.at ? (ctx.loadError ? ["No tasks now", "Not loaded", "cloud-slash"] : ["Opening", "One moment", "list-checks"]) : ["All done", v.all || small ? "No open tasks" : "No open " + v.area + " tasks", "check-circle"];
   return VStack({ align: "leading", spacing: 8, ...FULL, frameAlign: "leading" }, HStack({ align: "top", maxWidth: "infinity" }, Icon(icon, { font: small ? 28 : 34, style: "fill", color: YELLOW }), Spacer(), whole ? again({ frameAlign: "topTrailing" }) : null), whole ? Spacer({ minLength: 0 }) : null, hero(note, big, small ? 17 : 28)); };
 
+// No Link: a widget with a connector can't link to claude.ai, so a tap opens Claude itself.
 widget = {
   layout: 2,
   settings: { category: { title: "Category", type: "list", choices: ["All", "Work", "Home", "Family", "Money", "Health"], default: "All" } },

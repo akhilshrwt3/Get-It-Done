@@ -1,8 +1,8 @@
 {
- "skill": "f578aba9.c2dc807d",
+ "skill": "f578aba9.58d6eb18",
  "harness": "1.1",
  "name": "Get It Done",
- "prompt": "Use my Get It Done to-do app through iPhone widgets: show my open tasks from Notion, how many are left today, and let me mark each one done",
+ "prompt": "Use my Get It Done to-do app through iPhone widgets: show my open tasks from Notion, how many are left today, and let me mark each one done. A tap on the widget must not open Notion",
  "look": {
   "level": 3,
   "style": "Day strip",
@@ -12,9 +12,7 @@
   "palette": "deep indigo, white ink, yellow for done",
   "type": "default, rows 13 over 13"
  },
- "hosts": [
-  "app.notion.com"
- ],
+ "hosts": [],
  "location": false,
  "settings": [],
  "connector": {
