@@ -32,12 +32,6 @@ The three piles:
 
 *Screenshots use made-up example tasks.*
 
-## On your iPhone
-
-<img src="docs/images/screenshot-widget.png" alt="The iPhone widget in three sizes: tasks left today, a tile per task, and the next tasks with a Done button each" width="640">
-
-An optional **widget** shows what's left today on your Home Screen and Lock Screen, with a **Done** button on each task. It reads the Notion copy of your list and works alongside the web app. How to set it up: [widget/README.md](widget/README.md).
-
 ## What it can do
 
 - **Today view, piles and history**: one list for today in time order, the three piles, and what you got done by day, week, month or year.
@@ -49,6 +43,12 @@ An optional **widget** shows what's left today on your Home Screen and Lock Scre
 - **Templates, timers, dictation, weekly review, usage limits** and a read-only demo mode.
 
 Every feature in detail: [docs/features.md](docs/features.md).
+
+## iPhone widget
+
+<img src="docs/images/screenshot-widget.png" alt="The iPhone widget in three sizes: tasks left today, a tile per task, and the next tasks with a Done button each" width="640">
+
+An optional **widget** shows what's left today on your Home Screen and Lock Screen, with a **Done** button on each task. It reads the Notion copy of your list and works alongside the web app. How to set it up: [widget/README.md](widget/README.md).
 
 ## Quick start
 
