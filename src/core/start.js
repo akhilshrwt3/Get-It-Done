@@ -2,8 +2,8 @@
   renderGreeting(""); render();
   // Keep Up next current as the clock moves past a task's time.
   // Every minute: refresh Up next; when the day changes, refresh the date, greeting and every list.
-  setInterval(() => { if (ymd(new Date()) !== dayKey) { rollRepeats(); renderGreeting(); render(); } else { renderGreeting(); renderTop(); renderNext(); } }, 60000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) { renderGreeting(); render(); notionPull(); } });
+  setInterval(() => { if (ymd(new Date()) !== dayKey) { pullThenRoll(); renderGreeting(); render(); } else { renderGreeting(); renderTop(); renderNext(); } }, 60000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { renderGreeting(); render(); notionPull(false, PULL_BACK); } });
   setInterval(() => { if (!document.hidden) notionPull(); }, 180000);
   (async () => {
     const C = window.claude;
@@ -37,8 +37,8 @@
         }
         render();
         // Once the saved tasks are in, copy anything new or changed to Notion.
-        if (!snap.metadata.fromCache) { rollRepeats(); if (!teamTimer) teamWatchSoon(5000); if (!calTimer) calSoon(3000); }
-        if (notionCfg && !notionPrimed && !snap.metadata.fromCache) { notionPrimed = true; ensureTaskUsageCols().finally(() => { for (const id of tasks.keys()) notionQueue(id, 2500); ensureAgentsCols(); }); setTimeout(() => notionPull(true), 4000); }
+        if (!snap.metadata.fromCache) { if (!notionCfg || !mcp) rollRepeats(); if (!teamTimer) teamWatchSoon(5000); if (!calTimer) calSoon(3000); }
+        if (notionCfg && !notionPrimed && !snap.metadata.fromCache) { notionPrimed = true; pullThenRoll().then(ensureTaskUsageCols).finally(() => { for (const id of tasks.keys()) notionQueue(id, 2500); ensureAgentsCols(); }); }
       }, () => { clearTimeout(slow); notice("Your saved tasks can't be loaded right now. New tasks won't be kept."); col = null; });
     } else {
       notes.push("Tasks aren't being saved in this view.");

@@ -35,5 +35,4 @@ Don't commit your own view id if your copy of this repository is public.
 - Tapping the widget opens the Claude app, not the web app: a widget that uses a connector can't link to claude.ai. For one-tap access, open the web app's link in Safari and use Share, then **Add to Home Screen**.
 - iOS decides when a widget refreshes: count on 15 to 60 minutes. The medium and large sizes have a refresh button.
 - The web app syncs with Notion only while it's open. Open it to send new tasks to the widget, pick up what you ticked, and move repeating tasks to their next day.
-- A task more than a week late that you tick in the widget stays open in the web app, because the app reads back finished rows only from the last week.
 - **Category** in Edit Widget shows one life area, such as Work or Health.
