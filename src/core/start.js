@@ -33,7 +33,10 @@
           }
           if (busy.has(ch.doc.id)) continue;
           if (ch.type === "removed") tasks.delete(ch.doc.id);
-          else tasks.set(ch.doc.id, withDefaultDue({ ...ch.doc.data() }));
+          else {
+            const got = ch.doc.data();
+            if (!skipOwnCopy(got, tasks.get(ch.doc.id), TAB, saveCount.get(ch.doc.id) || 0)) tasks.set(ch.doc.id, withDefaultDue({ ...got }));
+          }
         }
         render();
         // Once the saved tasks are in, copy anything new or changed to Notion.

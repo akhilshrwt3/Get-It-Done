@@ -213,8 +213,19 @@
   }
   const openGuardrails = list => (Array.isArray(list) ? list : []).filter(a => a && !a.dismissedAt);
 
+  // Every save is stamped with rev: { tab, n } (n counts this page's saves of the task). Storage sends each save back a
+  // moment later, and by then the task here can be newer, so taking an old copy back would undo what came after it.
+  // Says whether to skip a copy that arrived: our own saves are skipped, except the newest one when another
+  // device's copy came in between, because ours is then the one that was stored last.
+  function skipOwnCopy(incoming, current, tab, latest) {
+    const r = incoming && incoming.rev;
+    if (!r || r.tab !== tab) return false;
+    if (r.n < latest) return true;
+    return !!(current && current.rev && current.rev.tab === tab);
+  }
+
   root.GidLogic = { two, ymd, DATE_RE, TIME_RE, dueDays, dueText, splitLines, applySorterDates, withDefaultDue,
     NEXT_RANK, nextKey, pickNext, doneTime, periodStart, dayOf, historySets, restingRepeat,
     dayPlus, cleanDays, parseRepeatDays, repeatsOn, nextRepeatDay, repeatLabel, rruleFor, repeatStreak, notionFields, sameNotion,
-    N_SCHEMA, notionProps, notionBody, nHash, WEEKDAYS, WEEKENDS, DAY_SHORT, guardrailText, addGuardrail, openGuardrails };
+    N_SCHEMA, notionProps, notionBody, nHash, WEEKDAYS, WEEKENDS, DAY_SHORT, guardrailText, addGuardrail, openGuardrails, skipOwnCopy };
 })(typeof window !== "undefined" ? window : globalThis);
