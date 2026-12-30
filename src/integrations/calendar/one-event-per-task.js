@@ -1,9 +1,9 @@
   /* ---------- One Calendar event per task ---------- */
   // Each task owns at most one reminder event and one approved event. Their ids are kept on the task in
   // your saved tasks, so an edit updates the same event and a retry never adds a second one.
-  // Before a create, the task is marked pending (saved, so other tabs and devices see it too). If the page
-  // closes or the call fails after Calendar may already have made the event, the next try looks the event
-  // up by a reference written into its description, instead of creating it again.
+  // Before a create, Calendar is searched for the task's reference, which is written into the event's description,
+  // so an event the task lost track of is reused. The task is also marked pending (saved, so other tabs and
+  // devices see it too), in case the page closes or the call fails after Calendar already made the event.
   const TAB = uid(), PENDING_MS = 2 * 60 * 1000;
   function idFromLink(url) {
     try {
@@ -37,14 +37,15 @@
     const cur = () => tasks.get(t.id);
     let id = storedEventId(t, kind), url = "";
     const pend = t[pk];
-    if (!id && pend) {
-      if (pend.tab !== TAB && Date.now() - pend.at < PENDING_MS) return null;
+    if (!id) {
+      if (pend && pend.tab !== TAB && Date.now() - pend.at < PENDING_MS) return null;
       try {
-        const found = await findEvent(ref, pend.day);
+        const found = await findEvent(ref, pend ? pend.day : input.startTime.slice(0, 10));
         if (found && found.id) ({ id, url } = found);
       } catch (e) {
-        // Without the lookup we can't tell, so we only go on to create when the page simply isn't allowed to look.
-        if (!e || e.code !== "not_granted") throw e;
+        // After a create that may have gone through we can't tell without the lookup, so we only go on when the
+        // page simply isn't allowed to look. With no such create, a failed lookup doesn't hold the event up.
+        if (pend && (!e || e.code !== "not_granted")) throw e;
       }
     }
     if (id) {

@@ -782,17 +782,28 @@ textarea.edit-field{min-height:220px;resize:vertical}
   }
   const openGuardrails = list => (Array.isArray(list) ? list : []).filter(a => a && !a.dismissedAt);
 
+  // Every save is stamped with rev: { tab, n } (n counts this page's saves of the task). Storage sends each save back a
+  // moment later, and by then the task here can be newer, so taking an old copy back would undo what came after it.
+  // Says whether to skip a copy that arrived: our own saves are skipped, except the newest one when another
+  // device's copy came in between, because ours is then the one that was stored last.
+  function skipOwnCopy(incoming, current, tab, latest) {
+    const r = incoming && incoming.rev;
+    if (!r || r.tab !== tab) return false;
+    if (r.n < latest) return true;
+    return !!(current && current.rev && current.rev.tab === tab);
+  }
+
   root.GidLogic = { two, ymd, DATE_RE, TIME_RE, dueDays, dueText, splitLines, applySorterDates, withDefaultDue,
     NEXT_RANK, nextKey, pickNext, doneTime, periodStart, dayOf, historySets, restingRepeat,
     dayPlus, cleanDays, parseRepeatDays, repeatsOn, nextRepeatDay, repeatLabel, rruleFor, repeatStreak, notionFields, sameNotion,
-    N_SCHEMA, notionProps, notionBody, nHash, WEEKDAYS, WEEKENDS, DAY_SHORT, guardrailText, addGuardrail, openGuardrails };
+    N_SCHEMA, notionProps, notionBody, nHash, WEEKDAYS, WEEKENDS, DAY_SHORT, guardrailText, addGuardrail, openGuardrails, skipOwnCopy };
 })(typeof window !== "undefined" ? window : globalThis);
 </script>
 <script>
 (() => {
   const { two, ymd, DATE_RE, TIME_RE, dueDays, dueText, splitLines, applySorterDates, withDefaultDue,
     doneTime, periodStart, dayOf, historySets, restingRepeat: restingRepeatIn,
-    dayPlus, cleanDays, parseRepeatDays, repeatsOn, nextRepeatDay, repeatLabel, rruleFor, repeatStreak, notionFields, sameNotion, N_SCHEMA, notionProps, notionBody, nHash, WEEKDAYS, WEEKENDS, DAY_SHORT, guardrailText, addGuardrail, openGuardrails } = window.GidLogic;
+    dayPlus, cleanDays, parseRepeatDays, repeatsOn, nextRepeatDay, repeatLabel, rruleFor, repeatStreak, notionFields, sameNotion, N_SCHEMA, notionProps, notionBody, nHash, WEEKDAYS, WEEKENDS, DAY_SHORT, guardrailText, addGuardrail, openGuardrails, skipOwnCopy } = window.GidLogic;
   const AREAS = ["work", "home", "family", "money", "health"];
   const PILES = {
     agent:    { name: "Agent does it",   hint: "Finished for you, start to end" },
@@ -837,6 +848,7 @@ textarea.edit-field{min-height:220px;resize:vertical}
   const tasks = new Map();
   const busy = new Set();
   const writes = new Map();
+  const saveCount = new Map(); // how many times this page has saved each task (see skipOwnCopy)
   let mcp = null;
   let col = null, sample = null, running = false, ctl = null, stopReason = null;
   let open = null, armed = null, editing = null, ledgerEdit = null, cardEdit = null, pendingRender = false;
@@ -1023,6 +1035,7 @@ textarea.edit-field{min-height:220px;resize:vertical}
     render();
     if (!col) return;
     if (!fromNotion) notionQueue(t.id);
+    const n = (saveCount.get(t.id) || 0) + 1; saveCount.set(t.id, n); t.rev = { tab: TAB, n };
     const body = JSON.parse(JSON.stringify(t));
     const prev = writes.get(t.id) || Promise.resolve();
     const p = prev.then(() => col.doc(t.id).set(body)).catch(e => {
@@ -1034,6 +1047,7 @@ textarea.edit-field{min-height:220px;resize:vertical}
   function remove(t, keepEvent) {
     if (demo) { readOnly(); return; }
     tasks.delete(t.id); render();
+    saveCount.set(t.id, (saveCount.get(t.id) || 0) + 1); // so a late copy of an earlier save can't bring it back
     // A task you delete that came from your calendar isn't added again; the event itself stays in Calendar.
     if (t.fromCal && t.fromCal.id && !keepEvent) { const c = calCfg(); saveSettings({ calImport: Object.assign({}, c, { ignore: [...(c.ignore || []).filter(x => x !== t.fromCal.id), t.fromCal.id].slice(-300) }) }); }
     if (!col) return;
@@ -2374,9 +2388,9 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
   /* ---------- One Calendar event per task ---------- */
   // Each task owns at most one reminder event and one approved event. Their ids are kept on the task in
   // your saved tasks, so an edit updates the same event and a retry never adds a second one.
-  // Before a create, the task is marked pending (saved, so other tabs and devices see it too). If the page
-  // closes or the call fails after Calendar may already have made the event, the next try looks the event
-  // up by a reference written into its description, instead of creating it again.
+  // Before a create, Calendar is searched for the task's reference, which is written into the event's description,
+  // so an event the task lost track of is reused. The task is also marked pending (saved, so other tabs and
+  // devices see it too), in case the page closes or the call fails after Calendar already made the event.
   const TAB = uid(), PENDING_MS = 2 * 60 * 1000;
   function idFromLink(url) {
     try {
@@ -2410,14 +2424,15 @@ In Routines, say which repeating tasks held up (streaks, days done) and which we
     const cur = () => tasks.get(t.id);
     let id = storedEventId(t, kind), url = "";
     const pend = t[pk];
-    if (!id && pend) {
-      if (pend.tab !== TAB && Date.now() - pend.at < PENDING_MS) return null;
+    if (!id) {
+      if (pend && pend.tab !== TAB && Date.now() - pend.at < PENDING_MS) return null;
       try {
-        const found = await findEvent(ref, pend.day);
+        const found = await findEvent(ref, pend ? pend.day : input.startTime.slice(0, 10));
         if (found && found.id) ({ id, url } = found);
       } catch (e) {
-        // Without the lookup we can't tell, so we only go on to create when the page simply isn't allowed to look.
-        if (!e || e.code !== "not_granted") throw e;
+        // After a create that may have gone through we can't tell without the lookup, so we only go on when the
+        // page simply isn't allowed to look. With no such create, a failed lookup doesn't hold the event up.
+        if (pend && (!e || e.code !== "not_granted")) throw e;
       }
     }
     if (id) {
@@ -4020,7 +4035,10 @@ Reply with only a JSON object: {"sections": [{"title": "exact title of a section
           }
           if (busy.has(ch.doc.id)) continue;
           if (ch.type === "removed") tasks.delete(ch.doc.id);
-          else tasks.set(ch.doc.id, withDefaultDue({ ...ch.doc.data() }));
+          else {
+            const got = ch.doc.data();
+            if (!skipOwnCopy(got, tasks.get(ch.doc.id), TAB, saveCount.get(ch.doc.id) || 0)) tasks.set(ch.doc.id, withDefaultDue({ ...got }));
+          }
         }
         render();
         // Once the saved tasks are in, copy anything new or changed to Notion.

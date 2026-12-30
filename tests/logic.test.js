@@ -285,3 +285,13 @@ test("addGuardrail adds each Notion row once, newest first, and never drops open
   assert.deepEqual(L.openGuardrails(after).map(x => x.pid), ["new"]);
   assert.deepEqual(L.openGuardrails(undefined), []);
 });
+
+test("skipOwnCopy: a late copy of this page's own save never undoes a newer one", () => {
+  const mine = n => ({ rev: { tab: "A", n } }), other = { rev: { tab: "B", n: 9 } };
+  assert.equal(L.skipOwnCopy(mine(2), mine(5), "A", 5), true);   // an old save coming back late
+  assert.equal(L.skipOwnCopy(mine(5), mine(5), "A", 5), true);   // the newest save: already here
+  assert.equal(L.skipOwnCopy(mine(5), other, "A", 5), false);    // another device came in between; ours was stored last
+  assert.equal(L.skipOwnCopy(mine(2), undefined, "A", 3), true); // a deleted task isn't brought back
+  assert.equal(L.skipOwnCopy(other, mine(5), "A", 5), false);    // another device's change is taken
+  assert.equal(L.skipOwnCopy({}, mine(5), "A", 5), false);       // saved before copies were stamped
+});

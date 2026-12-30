@@ -5,6 +5,7 @@
     render();
     if (!col) return;
     if (!fromNotion) notionQueue(t.id);
+    const n = (saveCount.get(t.id) || 0) + 1; saveCount.set(t.id, n); t.rev = { tab: TAB, n };
     const body = JSON.parse(JSON.stringify(t));
     const prev = writes.get(t.id) || Promise.resolve();
     const p = prev.then(() => col.doc(t.id).set(body)).catch(e => {
@@ -16,6 +17,7 @@
   function remove(t, keepEvent) {
     if (demo) { readOnly(); return; }
     tasks.delete(t.id); render();
+    saveCount.set(t.id, (saveCount.get(t.id) || 0) + 1); // so a late copy of an earlier save can't bring it back
     // A task you delete that came from your calendar isn't added again; the event itself stays in Calendar.
     if (t.fromCal && t.fromCal.id && !keepEvent) { const c = calCfg(); saveSettings({ calImport: Object.assign({}, c, { ignore: [...(c.ignore || []).filter(x => x !== t.fromCal.id), t.fromCal.id].slice(-300) }) }); }
     if (!col) return;
